@@ -64,34 +64,43 @@ d = pd.read_csv(url).drop(columns="rownames")
 | M3 hierarchical + interactions | M2 + `trt:type` and `trt:laser` |
 
 All models are fitted with `brms` (Stan backend `cmdstanr`) using weakly informative priors, and
-compared with leave-one-patient-out cross-validation. Details: [`docs/project_plan.md`](docs/project_plan.md).
+compared with leave-one-patient-out cross-validation. Details: the report, [`report/report.pdf`](report/report.pdf).
 
 ## Repository structure
 
 ```
 .
 ├── README.md
-├── docs/
-│   ├── project_plan.md        # questions, models, priors, workflow, roles
-│   └── report_outline.md      # original outline of the report
+├── _quarto.yml                  # Quarto project file (lets the report use files from the whole repo)
 ├── R/
-│   ├── 00_setup.R             # one-time environment setup
-│   ├── 01_smoke_test.R        # checks the toolchain by fitting model M1
-│   ├── priors.R               # data preparation, priors, model formulas, plot theme (sourced by all)
-│   ├── 01_explore.R           # Figure 1, Table 1 (descriptive counts, paired outcomes)
-│   ├── 02_priors.R            # prior predictive check (Figure 2)
-│   ├── 03_fit_models.R        # fit M1-M3, convergence, posterior predictive checks (Figures 3-5)
-│   ├── 04_model_comparison.R  # PSIS-LOO (leave-one-eye-out) and grouped 10-fold CV (leave-patients-out)
-│   ├── 05_sensitivity.R       # priorsense + refit with wide priors, all models (Figures 7-8)
-│   └── 06_clinical.R          # risks at 3 / 5 years, ARR, NNT, heterogeneity (Figure 9)
-├── results/                   # CSV tables written by the scripts (read by the report)
-├── figures/                   # PNG figures written by the scripts
-├── fits/                      # cached brms fits (git-ignored; created by 03-05)
+│   ├── common.R                 # data preparation, priors, model formulas, plot theme (sourced by all)
+│   ├── 00_setup.R               # one-time environment setup
+│   ├── 01_data.R                # descriptive tables and Kaplan-Meier curves
+│   ├── 02_prior_predictive.R    # prior predictive check
+│   ├── 03_fit_models.R          # fit M1-M3, convergence diagnostics, posterior predictive checks
+│   ├── 04_model_comparison.R    # PSIS-LOO (leave-one-eye-out) and grouped 10-fold CV (leave-patients-out)
+│   ├── 05_prior_sensitivity.R   # priorsense + refit with wide priors, all models
+│   └── 06_clinical_results.R    # risks at 3 / 5 years, ARR, NNT, heterogeneity
+├── results/                     # CSV tables written by the scripts (read by the report)
+├── figures/                     # PNG figures written by the scripts
+├── fits/                        # cached brms fits (git-ignored; created by 03-05)
 └── report/
-    ├── report.qmd             # the report (Quarto); renders to report.pdf
+    ├── report.qmd               # the report (Quarto); renders to report.pdf
+    ├── report.pdf
     ├── references.bib
-    └── report_skeleton.md     # section-by-section plan, rubric mapping, to-dos
+    └── report_skeleton.md       # section-by-section plan, rubric mapping, to-dos
 ```
+
+### Naming convention
+
+- **Scripts** are named `NN_step.R`: `NN` is the order in which they are run, and `step` is the step of
+  the analysis workflow, named like the report section it produces (data, prior predictive, fitting,
+  model comparison, prior sensitivity, results). `00_setup.R` is run once per computer.
+- **`common.R`** is the only R file without a number: it is never run on its own, only `source()`d by the
+  numbered scripts. Everything used by more than one script (data preparation, priors, formulas, plot
+  theme) is defined there and nowhere else.
+- **Outputs** start with the number of the script that writes them, e.g. `figures/03_ppc_km.png` and
+  `results/03_convergence.csv` come from `R/03_fit_models.R`.
 
 ## Setting up R
 
@@ -106,7 +115,6 @@ Software: R (≥ 4.3) with `brms`, `cmdstanr` (+ CmdStan), `survival`, `posterio
 4. **Open the project folder** in the editor and run, from the project root:
    ```r
    source("R/00_setup.R")      # installs packages, checks the toolchain, installs CmdStan (5-15 min)
-   source("R/01_smoke_test.R") # fits the pooled Weibull model; should end with "Smoke test finished"
    ```
 
 ### Running the scripts in VS Code (Windows)
@@ -130,9 +138,6 @@ dir.create(Sys.getenv("R_LIBS_USER"), recursive = TRUE)
 Without the extension, use a normal terminal (`` Ctrl+` ``) in the project folder:
 `& "C:\Program Files\R\R-4.6.2\bin\Rscript.exe" R/00_setup.R` (adjust the version).
 
-Expected smoke-test result: 0 divergences, max R-hat < 1.01, and a time ratio (treated vs untreated)
-around 2.6 with a 90% interval of roughly 1.9–3.7.
-
 ## Running the analysis
 
 From the project root, run the scripts in order (each one prints its results and writes `results/` and
@@ -140,12 +145,12 @@ From the project root, run the scripts in order (each one prints its results and
 each model 10 times for grouped cross-validation (about 10 minutes the first time).
 
 ```r
-source("R/01_explore.R")
-source("R/02_priors.R")
+source("R/01_data.R")
+source("R/02_prior_predictive.R")
 source("R/03_fit_models.R")
 source("R/04_model_comparison.R")
-source("R/05_sensitivity.R")
-source("R/06_clinical.R")
+source("R/05_prior_sensitivity.R")
+source("R/06_clinical_results.R")
 ```
 
 ## Building the report

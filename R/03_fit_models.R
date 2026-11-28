@@ -1,23 +1,23 @@
 # =============================================================================
 # 03_fit_models.R  -  fit M1-M3, convergence diagnostics, posterior predictive checks
 #
-# Models (Weibull survival with right-censoring, priors from R/priors.R)
+# Models (Weibull survival with right-censoring, priors from R/common.R)
 #   M1 pooled:          trt + type + laser + risk_c              (eyes independent)
 #   M2 hierarchical:    M1 + (1 | id)                            (patient effect / frailty)
 #   M3 interactions:    trt * type + trt * laser + risk_c + (1 | id)
 #
 # Outputs
 #   fits/m1.rds, fits/m2.rds, fits/m3.rds     cached fits (git-ignored; re-used by later scripts)
-#   results/convergence.csv                   R-hat, ESS, divergences, tree-depth hits per model
-#   results/posterior_summary.csv             time ratios and other parameters per model
-#   figures/fig3_ppc_km.png                   KM overlay: observed vs replicated, per model
-#   figures/fig4_ppc_km_groups.png            same, split by treatment x diabetes type
-#   figures/fig5_ppc_pairs.png                check of between-eye dependence
+#   results/03_convergence.csv                   R-hat, ESS, divergences, tree-depth hits per model
+#   results/03_posterior_summary.csv             time ratios and other parameters per model
+#   figures/03_ppc_km.png                   KM overlay: observed vs replicated, per model
+#   figures/03_ppc_km_groups.png            same, split by treatment x diabetes type
+#   figures/03_ppc_pairs.png                check of between-eye dependence
 #
 # Run from the project folder:  source("R/03_fit_models.R")   (first run ~3-5 min, then cached)
 # =============================================================================
 
-source("R/priors.R")
+source("R/common.R")
 library(posterior)
 library(bayesplot)
 library(dplyr)
@@ -56,7 +56,7 @@ conv_row <- function(m, name) {
   )
 }
 conv <- do.call(rbind, Map(conv_row, models, names(models)))
-write.csv(conv, "results/convergence.csv", row.names = FALSE)
+write.csv(conv, "results/03_convergence.csv", row.names = FALSE)
 cat("\n==== Convergence diagnostics (all parameters incl. 197 patient effects) ====\n")
 print(conv, row.names = FALSE)
 cat("Targets: max R-hat < 1.01, ESS > 400, 0 divergences, 0 max-treedepth hits.\n")
@@ -75,7 +75,7 @@ par_summary <- function(m, name) {
 }
 ps <- do.call(rbind, Map(par_summary, models, names(models)))
 ps[, sapply(ps, is.numeric)] <- round(ps[, sapply(ps, is.numeric)], 3)
-write.csv(ps, "results/posterior_summary.csv", row.names = FALSE)
+write.csv(ps, "results/03_posterior_summary.csv", row.names = FALSE)
 cat("\n==== Posterior medians and 90% intervals (time ratio = exp(coefficient)) ====\n")
 print(as.data.frame(ps[, c("model", "variable", "median", "5%", "95%",
                            "time_ratio_median", "time_ratio_q5", "time_ratio_q95")]),
@@ -93,7 +93,7 @@ ppc_km <- lapply(names(models), function(nm) {
     theme_project() + theme(legend.position = c(0.85, 0.85), legend.title = element_blank())
 })
 g3 <- bayesplot_grid(plots = ppc_km, grid_args = list(nrow = 1))
-ggsave("figures/fig3_ppc_km.png", g3, width = 15, height = 4.5, dpi = 150, bg = "white")
+ggsave("figures/03_ppc_km.png", g3, width = 15, height = 4.5, dpi = 150, bg = "white")
 
 # by treatment x diabetes type: can each model reproduce the four groups?
 grp <- interaction(ifelse(d$trt == 1, "treated", "untreated"), d$type, sep = ", ")
@@ -104,7 +104,7 @@ ppc_grp <- lapply(names(models), function(nm) {
     theme_project() + theme(legend.position = "none")
 })
 g4 <- bayesplot_grid(plots = ppc_grp, grid_args = list(ncol = 1))
-ggsave("figures/fig4_ppc_km_groups.png", g4, width = 13, height = 11, dpi = 150, bg = "white")
+ggsave("figures/03_ppc_km_groups.png", g4, width = 13, height = 11, dpi = 150, bg = "white")
 
 # ---- 5. targeted check: are the two eyes of a patient dependent? ----------------
 # Statistic T = share of patients in whom BOTH eyes lost vision within 36 months,
@@ -140,7 +140,7 @@ p5 <- ggplot(df5, aes(T)) +
   labs(title = sprintf("Both eyes lost vision within %d months: replicated (bars) vs observed (red line)", t0),
        x = "share of patients", y = "replicated data sets") +
   theme_project()
-ggsave("figures/fig5_ppc_pairs.png", p5, width = 13, height = 3.8, dpi = 150, bg = "white")
+ggsave("figures/03_ppc_pairs.png", p5, width = 13, height = 3.8, dpi = 150, bg = "white")
 
-cat("\nSaved results/convergence.csv, results/posterior_summary.csv,\n",
-    "figures/fig3_ppc_km.png, figures/fig4_ppc_km_groups.png, figures/fig5_ppc_pairs.png\n")
+cat("\nSaved results/03_convergence.csv, results/03_posterior_summary.csv,\n",
+    "figures/03_ppc_km.png, figures/03_ppc_km_groups.png, figures/03_ppc_pairs.png\n")

@@ -1,5 +1,5 @@
 # =============================================================================
-# 06_clinical.R  -  clinically interpretable quantities from the posterior draws
+# 06_clinical_results.R  -  clinically interpretable quantities from the posterior draws
 #
 # Answers research question 1 (and 2) in absolute terms:
 #   P(vision loss by 3 and 5 years after treatment), treated vs untreated eye,
@@ -19,14 +19,14 @@
 #   S(t) = exp(-(t / scale)^k).
 #
 # Outputs
-#   results/clinical_risks.csv
-#   results/clinical_heterogeneity.csv
-#   figures/fig9_clinical_risk.png
+#   results/06_clinical_risks.csv
+#   results/06_clinical_heterogeneity.csv
+#   figures/06_clinical_risk.png
 #
-# Needs the fits from 03_fit_models.R. Run:  source("R/06_clinical.R")
+# Needs the fits from 03_fit_models.R. Run:  source("R/06_clinical_results.R")
 # =============================================================================
 
-source("R/priors.R")
+source("R/common.R")
 library(posterior)
 library(dplyr)
 
@@ -92,7 +92,7 @@ res <- bind_rows(
   summarise_group(m3, "M3", "argon laser",    eyes$laser == "argon")
 )
 res[, c("q5", "median", "q95", "p_benefit")] <- round(res[, c("q5", "median", "q95", "p_benefit")], 3)
-write.csv(res, "results/clinical_risks.csv", row.names = FALSE)
+write.csv(res, "results/06_clinical_risks.csv", row.names = FALSE)
 cat("\n==== P(vision loss), ARR and NNT (median, 90% credible interval) ====\n")
 print(res, row.names = FALSE)
 
@@ -110,7 +110,7 @@ het <- data.frame(
   probability = round(c(mean(dr3$`b_trt:typeadult` > 0), mean(arr_adult > arr_juv),
                         mean(dr3$`b_trt:laserargon` > 0), mean(arr_argon > arr_xenon)), 3)
 )
-write.csv(het, "results/clinical_heterogeneity.csv", row.names = FALSE)
+write.csv(het, "results/06_clinical_heterogeneity.csv", row.names = FALSE)
 cat("\n==== Posterior probabilities for effect heterogeneity (M3) ====\n"); print(het, row.names = FALSE)
 
 # ---- figure: risk of vision loss, treated vs untreated -----------------------------
@@ -127,5 +127,5 @@ p9 <- ggplot(fd, aes(median, group, colour = quantity)) +
   labs(title = "Probability of vision loss (M3, new patient; median and 90% credible interval)",
        x = "probability of vision loss", y = NULL, colour = NULL) +
   theme_project() + theme(legend.position = "bottom")
-ggsave("figures/fig9_clinical_risk.png", p9, width = 11, height = 4.5, dpi = 150, bg = "white")
-cat("\nSaved results/clinical_risks.csv, results/clinical_heterogeneity.csv, figures/fig9_clinical_risk.png\n")
+ggsave("figures/06_clinical_risk.png", p9, width = 11, height = 4.5, dpi = 150, bg = "white")
+cat("\nSaved results/06_clinical_risks.csv, results/06_clinical_heterogeneity.csv, figures/06_clinical_risk.png\n")

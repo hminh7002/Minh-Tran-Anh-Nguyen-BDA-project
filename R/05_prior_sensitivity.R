@@ -1,24 +1,24 @@
 # =============================================================================
-# 05_sensitivity.R  -  prior sensitivity analysis for ALL models (M1, M2, M3)
+# 05_prior_sensitivity.R  -  prior sensitivity analysis for ALL models (M1, M2, M3)
 #
 # Part A  power-scaling sensitivity with priorsense (Kallioinen et al. 2023):
 #         each prior / the likelihood is raised to a power close to 1 and the change
 #         in the posterior is measured. Diagnosis per parameter:
 #           prior-data conflict  = sensitive to both prior and likelihood
 #           weak likelihood      = sensitive to prior, not to likelihood
-# Part B  refit M1, M2 and M3 with the WIDER priors from R/priors.R and compare
+# Part B  refit M1, M2 and M3 with the WIDER priors from R/common.R and compare
 #         the key quantities with the main-prior fits.
 #
 # Outputs
-#   results/priorsense_m1.csv, results/priorsense_m2.csv, results/priorsense_m3.csv
-#   results/sensitivity_refit.csv
-#   figures/fig7_powerscale_m3.png
-#   figures/fig8_sensitivity_refit.png
+#   results/05_priorsense_m1.csv, results/05_priorsense_m2.csv, results/05_priorsense_m3.csv
+#   results/05_sensitivity_refit.csv
+#   figures/05_powerscale_m3.png
+#   figures/05_sensitivity_refit.png
 #
-# Needs the fits from 03_fit_models.R. Run:  source("R/05_sensitivity.R")
+# Needs the fits from 03_fit_models.R. Run:  source("R/05_prior_sensitivity.R")
 # =============================================================================
 
-source("R/priors.R")
+source("R/common.R")
 library(posterior)
 library(priorsense)
 library(dplyr)
@@ -38,12 +38,12 @@ ps <- list(
 )
 for (nm in names(ps)) {
   cat(sprintf("\n==== priorsense: %s ====\n", toupper(nm))); print(ps[[nm]])
-  write.csv(as.data.frame(ps[[nm]]), sprintf("results/priorsense_%s.csv", nm), row.names = FALSE)
+  write.csv(as.data.frame(ps[[nm]]), sprintf("results/05_priorsense_%s.csv", nm), row.names = FALSE)
 }
 
 p7 <- powerscale_plot_dens(m3, variable = c("b_trt", "b_trt:typeadult", "sd_id__Intercept", "shape")) +
   theme_project()
-ggsave("figures/fig7_powerscale_m3.png", p7, width = 12, height = 6, dpi = 150, bg = "white")
+ggsave("figures/05_powerscale_m3.png", p7, width = 12, height = 6, dpi = 150, bg = "white")
 
 # ---- B. refit every model with wider priors ----------------------------------------
 fit_wide <- function(formula, prior, name) {
@@ -89,7 +89,7 @@ sens <- rbind(summ(m1, "M1", "main priors"), summ(m1_wide, "M1", "wide priors"),
               summ(m3, "M3", "main priors"), summ(m3_wide, "M3", "wide priors"))
 names(sens)[4:6] <- c("q5", "median", "q95")
 sens[, 4:6] <- round(sens[, 4:6], 2)
-write.csv(sens, "results/sensitivity_refit.csv", row.names = FALSE)
+write.csv(sens, "results/05_sensitivity_refit.csv", row.names = FALSE)
 cat("\n==== Main vs wide priors (median and 90% interval) ====\n")
 print(sens, row.names = FALSE)
 
@@ -102,5 +102,5 @@ p8 <- ggplot(sens, aes(x = median, y = prior, colour = prior)) +
   labs(title = "Sensitivity of the results to the priors (median and 90% credible interval)",
        x = NULL, y = NULL) +
   theme_project() + theme(legend.position = "none")
-ggsave("figures/fig8_sensitivity_refit.png", p8, width = 13, height = 7, dpi = 150, bg = "white")
-cat("\nSaved results/*.csv and figures/fig7_powerscale_m3.png, figures/fig8_sensitivity_refit.png\n")
+ggsave("figures/05_sensitivity_refit.png", p8, width = 13, height = 7, dpi = 150, bg = "white")
+cat("\nSaved results/*.csv and figures/05_powerscale_m3.png, figures/05_sensitivity_refit.png\n")

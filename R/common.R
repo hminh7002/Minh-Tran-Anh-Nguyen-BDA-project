@@ -1,6 +1,6 @@
 # =============================================================================
-# priors.R  -  data preparation, priors and plot theme shared by all scripts
-# (sourced by 02_priors.R, 03_fit_models.R, ...; not meant to be run alone)
+# common.R  -  data preparation, priors and plot theme shared by all scripts
+# (sourced by 02_prior_predictive.R, 03_fit_models.R, ...; not meant to be run alone)
 # =============================================================================
 
 library(survival)

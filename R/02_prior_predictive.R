@@ -1,16 +1,16 @@
 # =============================================================================
-# 02_priors.R  -  prior predictive checks
+# 02_prior_predictive.R  -  prior predictive checks
 #
 # What it does
-#   1. loads data + priors from R/priors.R
+#   1. loads data + priors from R/common.R
 #   2. samples from the PRIOR ONLY of the hierarchical model M2
 #   3. checks what the priors imply in months and probabilities, before seeing data
-#   4. saves figures/fig2_prior_predictive.png and prints a summary table
+#   4. saves figures/02_prior_predictive.png and prints a summary table
 #
-# Run from the project folder:  source("R/02_priors.R")
+# Run from the project folder:  source("R/02_prior_predictive.R")
 # =============================================================================
 
-source("R/priors.R")
+source("R/common.R")
 library(posterior)
 library(bayesplot)
 
@@ -76,5 +76,5 @@ p3 <- ggplot(data.frame(tr = exp(dr$b_trt)), aes(tr)) +
   theme_project()
 
 fig <- bayesplot::bayesplot_grid(p1, p2, p3, grid_args = list(nrow = 1))
-ggsave("figures/fig2_prior_predictive.png", fig, width = 16, height = 4.8, dpi = 150, bg = "white")
-cat("\nSaved figures/fig2_prior_predictive.png\n")
+ggsave("figures/02_prior_predictive.png", fig, width = 16, height = 4.8, dpi = 150, bg = "white")
+cat("\nSaved figures/02_prior_predictive.png\n")

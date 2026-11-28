@@ -9,17 +9,17 @@
 #       Refits each model 10 times; this is the comparison we report.
 #
 # Outputs
-#   results/loo_eye.csv          elpd_loo, p_loo, Pareto-k summary per model
-#   results/compare_eye.csv      loo_compare table (leave-one-eye-out)
-#   results/compare_patient.csv  loo_compare table (leave-patients-out, 10-fold)
-#   figures/fig6_pareto_k.png    Pareto-k diagnostics per model
+#   results/04_loo_eye.csv          elpd_loo, p_loo, Pareto-k summary per model
+#   results/04_compare_eye.csv      loo_compare table (leave-one-eye-out)
+#   results/04_compare_patient.csv  loo_compare table (leave-patients-out, 10-fold)
+#   figures/04_pareto_k.png    Pareto-k diagnostics per model
 #   fits/kfold_*.rds             cached K-fold results (git-ignored)
 #
 # Needs the fits from 03_fit_models.R. Run:  source("R/04_model_comparison.R")
 # First run ~5-10 min (30 refits), afterwards cached.
 # =============================================================================
 
-source("R/priors.R")
+source("R/common.R")
 library(loo)
 library(posterior)
 
@@ -38,14 +38,14 @@ k_tab <- do.call(rbind, lapply(names(loos), function(nm) {
              n_params = sum(grepl("^(b_|sd_|shape|r_id)", variables(models[[nm]]))),
              k_good = sum(k <= 0.7), k_bad = sum(k > 0.7 & k <= 1), k_very_bad = sum(k > 1))
 }))
-write.csv(k_tab, "results/loo_eye.csv", row.names = FALSE)
+write.csv(k_tab, "results/04_loo_eye.csv", row.names = FALSE)
 cat("\n==== PSIS-LOO, leave-one-eye-out ====\n"); print(k_tab, row.names = FALSE)
 
 cmp_eye <- loo_compare(loos)
-write.csv(as.data.frame(cmp_eye), "results/compare_eye.csv")
+write.csv(as.data.frame(cmp_eye), "results/04_compare_eye.csv")
 cat("\nComparison (leave-one-eye-out):\n"); print(cmp_eye, simplify = FALSE, digits = 1)
 
-png("figures/fig6_pareto_k.png", width = 1500, height = 420, res = 110)
+png("figures/04_pareto_k.png", width = 1500, height = 420, res = 110)
 par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
 for (nm in names(loos)) plot(loos[[nm]], main = paste(nm, "Pareto k (leave-one-eye-out)"),
                              label_points = FALSE)
@@ -69,7 +69,7 @@ kf_tab <- do.call(rbind, lapply(names(kf), function(nm) {
              se = round(e["elpd_kfold", "SE"], 1))
 }))
 cmp_pat <- loo_compare(kf)
-write.csv(as.data.frame(cmp_pat), "results/compare_patient.csv")
+write.csv(as.data.frame(cmp_pat), "results/04_compare_patient.csv")
 cat("\n==== Grouped 10-fold CV, leave-patients-out (predicting new patients) ====\n")
 print(kf_tab, row.names = FALSE)
 cat("\nComparison (leave-patients-out):\n"); print(cmp_pat, simplify = FALSE, digits = 1)

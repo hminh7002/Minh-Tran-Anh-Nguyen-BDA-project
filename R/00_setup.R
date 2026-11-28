@@ -61,7 +61,7 @@ cat("CmdStan version:", cmdstan_version(), "at", cmdstan_path(), "\n")
 ok <- sapply(c(cran_pkgs, "cmdstanr"), requireNamespace, quietly = TRUE)
 print(ok)
 if (all(ok)) {
-  cat("\nSetup complete. Next: source('R/01_smoke_test.R') to check that a model compiles and samples.\n")
+  cat("\nSetup complete. Next: run the scripts R/01_data.R ... R/06_clinical_results.R in order (see README).\n")
 } else {
   cat("\nSome packages failed to install:", paste(names(ok)[!ok], collapse = ", "), "\n")
 }

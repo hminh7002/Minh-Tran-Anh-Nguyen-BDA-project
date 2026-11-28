@@ -27,8 +27,8 @@ the scripts the text updates itself. A few numbers are typed in by hand; they ar
   recorded vision loss is about 6.5 months after treatment; the data subtract it. Time 0 = 6.5 months
   after treatment.
 - Censoring (61% of eyes) and why it must be in the likelihood.
-- Table 2 (`results/table1_counts.csv`), Figure 1 (`figures/fig1_first_look.png`), paired outcomes
-  (`results/table1_pairs.csv`). Produced by `R/01_explore.R`.
+- Descriptive table (`results/01_counts.csv`), first-look figure (`figures/01_first_look.png`), paired outcomes
+  (`results/01_pairs.csv`). Produced by `R/01_data.R`.
 - Why hierarchical: two eyes share one patient.
 
 ## 3. Models — Q6, Q10
@@ -38,15 +38,15 @@ the scripts the text updates itself. A few numbers are typed in by hand; they ar
 - M1 pooled, M2 + patient effect (frailty), M3 + interactions trt:type and trt:laser.
 - The `laser` main effect is a patient-level baseline difference, not a laser effect; only trt:laser
   compares lasers.
-- brms formulas (from `R/priors.R`).
+- brms formulas (from `R/common.R`).
 
 ## 4. Priors — Q8
 
 - Table of priors with reasons in months / time ratios; all proper, no brms defaults left.
 - Background: DRS effect size (reference `drs8`).
-- Prior predictive check, Figure 2 (`R/02_priors.R`).
+- Prior predictive check, Figure 2 (`R/02_prior_predictive.R`).
 - Hand-typed numbers: prior 90% interval of the median time "2 to 270 months" (printed by
-  `R/02_priors.R`).
+  `R/02_prior_predictive.R`).
 - To do: if possible add a clinical source for the untreated risk to support the intercept prior
   (this is what separates 4 from 5 points on Q8).
 
@@ -56,11 +56,11 @@ the scripts the text updates itself. A few numbers are typed in by hand; they ar
 
 ## 6. Convergence diagnostics — Q12, Q13, Q14
 
-- Table from `results/convergence.csv`: max R-hat, min bulk/tail ESS, divergences, tree-depth hits,
+- Table from `results/03_convergence.csv`: max R-hat, min bulk/tail ESS, divergences, tree-depth hits,
   over all parameters incl. the 197 patient effects.
 - One bullet each for R-hat, ESS, HMC diagnostics: what it measures, the value, the conclusion.
 - Hand-typed: "max R-hat <= 1.01, no divergences" for the wide-prior refits (printed by
-  `R/05_sensitivity.R`).
+  `R/05_prior_sensitivity.R`).
 
 ## 7. Posterior predictive checks — Q15
 
@@ -74,23 +74,23 @@ the scripts the text updates itself. A few numbers are typed in by hand; they ar
 ## 8. Model comparison — Q16
 
 - Two cross-validations: leave-one-eye-out (PSIS-LOO) and leave-patients-out (grouped 10-fold).
-- Table from `results/compare_eye.csv`, `compare_patient.csv`, `loo_eye.csv`.
+- Table from `results/04_compare_eye.csv`, `04_compare_patient.csv`, `04_loo_eye.csv`.
 - Interpretation: hierarchical models much better for the second eye of a known patient, all equal for
   new patients; Pareto-k problems in M2/M3 and why grouped K-fold is preferred; which model we use and why.
 
 ## 9. Prior sensitivity — Q18
 
-- For ALL models: priorsense table (`results/priorsense_m1/m2/m3.csv`) and refit with wide priors
-  (`results/sensitivity_refit.csv`, Figure 8).
+- For ALL models: priorsense table (`results/05_priorsense_m1/m2/m3.csv`) and refit with wide priors
+  (`results/05_sensitivity_refit.csv`, Figure 7).
 - Likelihood power-scaling unreliable for hierarchical models (high Pareto-k, see
-  `figures/fig7_powerscale_m3.png`).
+  Figure 6, `figures/05_powerscale_m3.png`).
 - Conclusion: mild shrinkage, conclusions unchanged.
 
 ## 10. Results — answers the research questions
 
-- Table of time ratios (`results/posterior_summary.csv`).
-- Clinical table and Figure 9 (`results/clinical_risks.csv`, `R/06_clinical.R`): risks at 3 and 5
-  years after treatment, ARR, NNT; heterogeneity probabilities (`results/clinical_heterogeneity.csv`).
+- Table of time ratios (`results/03_posterior_summary.csv`).
+- Clinical table and Figure 8 (`results/06_clinical_risks.csv`, `R/06_clinical_results.R`): risks at 3 and 5
+  years after treatment, ARR, NNT; heterogeneity probabilities (`results/06_clinical_heterogeneity.csv`).
 - Hand-typed numbers in "Answers to the research questions": 2.6, 54% -> 32%, 4–5 eyes, 33 vs 14
   points, sd about 1.1.
 

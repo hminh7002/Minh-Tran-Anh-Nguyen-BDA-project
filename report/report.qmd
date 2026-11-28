@@ -36,16 +36,16 @@ f2  <- function(x, d = 2) formatC(round(x, d), digits = d, format = "f")
 ci  <- function(lo, hi, d = 2) paste0(f2(lo, d), "–", f2(hi, d))
 pct <- function(x, d = 0) paste0(formatC(100 * x, digits = d, format = "f"), "%")
 
-ps   <- rd("posterior_summary.csv")
-conv <- rd("convergence.csv")
-cr   <- rd("clinical_risks.csv")
-het  <- rd("clinical_heterogeneity.csv")
-sens <- rd("sensitivity_refit.csv")
-loo_eye  <- rd("loo_eye.csv")
-cmp_eye  <- rd("compare_eye.csv")
-cmp_pat  <- rd("compare_patient.csv")
-t1   <- rd("table1_counts.csv")
-pairs <- rd("table1_pairs.csv")
+ps   <- rd("03_posterior_summary.csv")
+conv <- rd("03_convergence.csv")
+cr   <- rd("06_clinical_risks.csv")
+het  <- rd("06_clinical_heterogeneity.csv")
+sens <- rd("05_sensitivity_refit.csv")
+loo_eye  <- rd("04_loo_eye.csv")
+cmp_eye  <- rd("04_compare_eye.csv")
+cmp_pat  <- rd("04_compare_patient.csv")
+t1   <- rd("01_counts.csv")
+pairs <- rd("01_pairs.csv")
 
 # posterior summary lookup: model, variable, column
 P  <- function(m, v, col = "median") ps[ps$model == m & ps$variable == v, col]
@@ -162,7 +162,7 @@ names(tt) <- c("variable", "group", "eye", "eyes", "vision loss", "censored", "s
 kable(tt, row.names = FALSE)
 ```
 
-![First look at the data. Left: Kaplan–Meier estimates of the share of eyes without vision loss, by treatment. Middle: the same split by diabetes type. Right: outcome of both eyes for each patient. Time axis: months after treatment minus 6.5.](../figures/fig1_first_look.png){#fig-first width=100%}
+![First look at the data. Left: Kaplan–Meier estimates of the share of eyes without vision loss, by treatment. Middle: the same split by diabetes type. Right: outcome of both eyes for each patient. Time axis: months after treatment minus 6.5.](../figures/01_first_look.png){#fig-first width=100%}
 
 @tbl-counts and @fig-first give a first look. Vision loss was observed in `r lost_u` of 197 untreated
 eyes and in `r lost_t` of 197 treated eyes. The Kaplan–Meier curves separate early and stay apart. The
@@ -288,7 +288,7 @@ vision loss of less than a day or of thousands of years. We therefore sampled fr
 alone (`sample_prior = "only"`) and checked what they imply before looking at the posterior
 (@fig-prior).
 
-![Prior predictive check for M2. Left: Kaplan–Meier curves of data simulated from the prior (light) and of the observed data (dark). Middle: prior distribution of the median time to vision loss of an untreated eye. Right: prior distribution of the treatment time ratio.](../figures/fig2_prior_predictive.png){#fig-prior width=100%}
+![Prior predictive check for M2. Left: Kaplan–Meier curves of data simulated from the prior (light) and of the observed data (dark). Middle: prior distribution of the median time to vision loss of an untreated eye. Right: prior distribution of the treatment time ratio.](../figures/02_prior_predictive.png){#fig-prior width=100%}
 
 The simulated survival curves cover a wide but plausible range around the observed curve: some imply
 almost no vision loss, some imply that most eyes lose vision within a few years. The implied median time
@@ -361,7 +361,7 @@ because we do not observe the event time of censored eyes. Instead we compare th
 the observed data, which accounts for censoring, with the survival curves of data sets replicated from
 the posterior predictive distribution [@gabry2019].
 
-![Posterior predictive check: Kaplan–Meier curve of the observed data (dark) and survival curves of 50 data sets replicated from each model (light). Time axis: months after treatment minus 6.5.](../figures/fig3_ppc_km.png){#fig-ppc width=100%}
+![Posterior predictive check: Kaplan–Meier curve of the observed data (dark) and survival curves of 50 data sets replicated from each model (light). Time axis: months after treatment minus 6.5.](../figures/03_ppc_km.png){#fig-ppc width=100%}
 
 **Overall fit (@fig-ppc).** All three models reproduce the observed survival curve well during most of
 the follow-up: the observed curve lies inside the band of replicated curves. After about 60 months the
@@ -369,7 +369,7 @@ observed curve flattens at about 0.53, while the replicated curves keep falling 
 eyes are still followed at that point, so the observed curve is very uncertain there, but it may also
 mean that the Weibull model is not flexible enough in the late tail.
 
-![Posterior predictive check by treatment and diabetes type, for each model.](../figures/fig4_ppc_km_groups.png){#fig-ppc-groups width=95%}
+![Posterior predictive check by treatment and diabetes type, for each model.](../figures/03_ppc_km_groups.png){#fig-ppc-groups width=95%}
 
 **Fit by group (@fig-ppc-groups).** Splitting the eyes by treatment and diabetes type is a stricter test,
 because M1 and M2 assume the same treatment effect in juvenile-onset and adult-onset patients. In M1 and
@@ -386,7 +386,7 @@ targeted at the pairs: *T* = the share of patients in whom **both** eyes lost vi
 (on the shifted time scale), computed for the 167 patients whose status at 36 months is known for both
 eyes. We compute *T* for 1000 data sets replicated from each model (@fig-pairs).
 
-![Targeted posterior predictive check of the dependence between the two eyes: distribution of the share of patients with both eyes lost within 36 months in replicated data (bars) and the observed value (red line).](../figures/fig5_ppc_pairs.png){#fig-pairs width=100%}
+![Targeted posterior predictive check of the dependence between the two eyes: distribution of the share of patients with both eyes lost within 36 months in replicated data (bars) and the observed value (red line).](../figures/03_ppc_pairs.png){#fig-pairs width=100%}
 
 The observed value is 0.18. The pooled model M1 treats the eyes as independent and underestimates
 this share (replicated median 0.11, posterior predictive p-value 0.01): it does not produce enough
@@ -469,7 +469,7 @@ informative about it.
 #| label: tbl-ps
 #| tbl-cap: "Power-scaling sensitivity (cumulative Jensen–Shannon distance; values above 0.05 are flagged). Likelihood sensitivities for the hierarchical models are unreliable (see text)."
 pss <- lapply(c("m1", "m2", "m3"), function(m) {
-  x <- rd(sprintf("priorsense_%s.csv", m)); x$model <- toupper(m); x
+  x <- rd(sprintf("05_priorsense_%s.csv", m)); x$model <- toupper(m); x
 })
 pss <- do.call(rbind, pss)
 pss$prior <- f2(pss$prior, 3); pss$likelihood <- f2(pss$likelihood, 3)
@@ -480,15 +480,17 @@ The prior sensitivity of every parameter is small (@tbl-ps). It reaches the 0.05
 treatment coefficient (about 0.06 in M1 and M2), σ~u~ (about 0.06) and the adult-onset interaction in M3
 (about 0.09), which `priorsense` labels as a *potential* prior-data conflict. For the hierarchical
 models the likelihood power-scaling was unreliable: its importance-sampling Pareto-k values were high
-(dashed lines in the power-scaling plots), which is expected when the likelihood of a model with 197
+(dashed lines in @fig-powerscale), which is expected when the likelihood of a model with 197
 patient effects is scaled. We therefore do not interpret the large likelihood values for the shape and
 σ~u~, and use a refit with different priors as the main check.
+
+![Power-scaling of the prior (top) and the likelihood (bottom) for four parameters of M3. Overlapping curves mean low sensitivity. Dashed curves have high Pareto-k: the importance-sampling estimate is unreliable.](../figures/05_powerscale_m3.png){#fig-powerscale width=90%}
 
 **Refit with wider priors.** We refitted all three models with much wider priors: intercept
 normal(4.1, 2), coefficients normal(0, 2), shape gamma(1, 0.5) and σ~u~ exponential(0.5)
 (@fig-sens).
 
-![Key quantities of each model with the main priors (blue) and the wide priors (orange): posterior median and 90% credible interval.](../figures/fig8_sensitivity_refit.png){#fig-sens width=100%}
+![Key quantities of each model with the main priors (blue) and the wide priors (orange): posterior median and 90% credible interval.](../figures/05_sensitivity_refit.png){#fig-sens width=100%}
 
 ```{r}
 tr_main <- S("M2", "main priors", "time ratio, treated / untreated")
@@ -583,7 +585,7 @@ The absolute risk reduction is `r CR("M3", "all patients", "5 years", "ARR")`, s
 loss within 5 years (NNT `r NNT("M3", "all patients", "5 years")`). M2 gives the same overall numbers
 (ARR `r CR("M2", "all patients", "5 years", "ARR")`).
 
-![Probability of vision loss within 3 and 5 years after treatment, by group (M3, new patient; posterior median and 90% credible interval).](../figures/fig9_clinical_risk.png){#fig-risk width=95%}
+![Probability of vision loss within 3 and 5 years after treatment, by group (M3, new patient; posterior median and 90% credible interval).](../figures/06_clinical_risk.png){#fig-risk width=95%}
 
 **Who benefits most?** The benefit is much larger in adult-onset diabetes: the 5-year ARR is
 `r CR("M3", "adult onset", "5 years", "ARR")` (NNT about `r f2(C("M3", "adult onset", "5 years", "NNT"), 0)`)
@@ -682,22 +684,22 @@ we then checked, corrected and rewrote.
 
 # Appendix: code {.unnumbered}
 
-All code is in the project repository; the scripts are run in this order. `R/priors.R` holds the data
+All code is in the project repository; the scripts are run in this order. `R/common.R` holds the data
 preparation, priors and model formulas shared by all scripts.
 
-**R/priors.R**
+**R/common.R**
 
-```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/priors.R")}
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/common.R")}
 ```
 
-**R/01_explore.R**
+**R/01_data.R**
 
-```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/01_explore.R")}
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/01_data.R")}
 ```
 
-**R/02_priors.R**
+**R/02_prior_predictive.R**
 
-```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/02_priors.R")}
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/02_prior_predictive.R")}
 ```
 
 **R/03_fit_models.R**
@@ -710,12 +712,12 @@ preparation, priors and model formulas shared by all scripts.
 ```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/04_model_comparison.R")}
 ```
 
-**R/05_sensitivity.R**
+**R/05_prior_sensitivity.R**
 
-```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/05_sensitivity.R")}
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/05_prior_sensitivity.R")}
 ```
 
-**R/06_clinical.R**
+**R/06_clinical_results.R**
 
-```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/06_clinical.R")}
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/06_clinical_results.R")}
 ```

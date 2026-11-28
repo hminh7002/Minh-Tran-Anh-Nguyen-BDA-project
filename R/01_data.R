@@ -1,19 +1,19 @@
 # =============================================================================
-# 01_explore.R  -  first look at the data: Figure 1 and Table 1
+# 01_data.R  -  first look at the data: Figure 1 and Table 1
 #
 # Time scale: futime is months to vision loss MINUS 6.5 months, the minimum possible
 # time to a recorded event (visits every 3 months, two consecutive bad visits needed).
 # So futime = 0 means 6.5 months after treatment. All figures use this shifted scale.
 #
 # Outputs
-#   figures/fig1_first_look.png    Kaplan-Meier curves + paired outcome table
-#   results/table1_counts.csv      events and censoring by group
-#   results/table1_pairs.csv       outcome of both eyes per patient
+#   figures/01_first_look.png    Kaplan-Meier curves + paired outcome table
+#   results/01_counts.csv      events and censoring by group
+#   results/01_pairs.csv       outcome of both eyes per patient
 #
-# Run from the project folder:  source("R/01_explore.R")
+# Run from the project folder:  source("R/01_data.R")
 # =============================================================================
 
-source("R/priors.R")          # data d, theme_project()
+source("R/common.R")          # data d, theme_project()
 library(dplyr)
 dir.create("results", showWarnings = FALSE); dir.create("figures", showWarnings = FALSE)
 
@@ -34,7 +34,7 @@ tab1 <- bind_rows(
     mutate(variable = "all", group = "all", share_lost = round(vision_loss / eyes, 2)),
   count_by("type"), count_by("laser")
 ) |> select(variable, group, treatment, eyes, vision_loss, censored, share_lost)
-write.csv(tab1, "results/table1_counts.csv", row.names = FALSE)
+write.csv(tab1, "results/01_counts.csv", row.names = FALSE)
 cat("\n==== Table 1: eyes, vision loss and censoring ====\n"); print(as.data.frame(tab1), row.names = FALSE)
 
 # paired outcome: did the untreated / treated eye of each patient lose vision?
@@ -43,7 +43,7 @@ pairs <- d |>
   summarise(untreated_lost = status[trt == 0] == 1, treated_lost = status[trt == 1] == 1)
 pair_tab <- with(pairs, table(untreated = ifelse(untreated_lost, "vision loss", "no vision loss"),
                               treated   = ifelse(treated_lost,   "vision loss", "no vision loss")))
-write.csv(as.data.frame(pair_tab), "results/table1_pairs.csv", row.names = FALSE)
+write.csv(as.data.frame(pair_tab), "results/01_pairs.csv", row.names = FALSE)
 cat("\n==== Paired outcomes (197 patients) ====\n"); print(pair_tab)
 cat(sprintf("Follow-up: %.1f to %.1f months (shifted scale); censored: %.0f%% of eyes\n",
             min(d$futime), max(d$futime), 100 * mean(d$status == 0)))
@@ -93,5 +93,5 @@ p3 <- ggplot(pt, aes(treated, untreated, fill = Freq)) +
   theme_project() + theme(panel.grid = element_blank())
 
 fig1 <- bayesplot::bayesplot_grid(p1, p2, p3, grid_args = list(nrow = 1, widths = c(1, 1, 0.8)))
-ggsave("figures/fig1_first_look.png", fig1, width = 16, height = 4.8, dpi = 150, bg = "white")
-cat("\nSaved figures/fig1_first_look.png, results/table1_counts.csv, results/table1_pairs.csv\n")
+ggsave("figures/01_first_look.png", fig1, width = 16, height = 4.8, dpi = 150, bg = "white")
+cat("\nSaved figures/01_first_look.png, results/01_counts.csv, results/01_pairs.csv\n")
