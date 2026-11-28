@@ -3,10 +3,10 @@
 Course project for **Bayesian Data Analysis (Aalto University, 2026)**.
 Authors: **Minh Tran** and **Anh Nguyen**.
 
-## Question
+## Questions
 
-Does laser photocoagulation delay vision loss in patients with high-risk diabetic retinopathy, by how
-much in absolute terms, and does the benefit differ between juvenile- and adult-onset diabetes or between
+How much does laser photocoagulation delay vision loss in patients with high-risk diabetic retinopathy.
+Does the benefit of photocoagulation differ between juvenile- and adult-onset diabetes or between
 xenon and argon lasers?
 
 We answer this with Bayesian Weibull survival models that account for right-censoring and for the fact
