@@ -1,9 +1,6 @@
 ---
 title: "Laser treatment and vision loss in diabetic retinopathy: a Bayesian survival analysis"
 subtitle: "Bayesian Data Analysis, Aalto University, 2026 — course project"
-author:
-  - Minh Tran
-  - Anh Nguyen
 date: today
 date-format: "D MMMM YYYY"
 format:
@@ -710,8 +707,7 @@ We used AI (Claude) extensively throughout the project. We chose the goals of th
 
 # Appendix: code {.unnumbered}
 
-All code is in the project repository,
-<https://github.com/hminh7002/Minh-Tran-Anh-Nguyen-BDA-project>; the scripts are run in this order.
+The full code of the analysis follows; the scripts are run in this order.
 `R/common.R` holds the data preparation, priors and model formulas shared by all scripts.
 
 **R/common.R**
