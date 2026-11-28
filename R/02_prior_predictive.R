@@ -7,6 +7,8 @@
 # Outputs
 #   figures/02_prior_predictive.png   simulated survival curves, prior median time,
 #                                     prior time ratio of treatment
+#   results/02_prior_check.csv        share of implausible prior median times, for our
+#                                     priors and for the much wider priors
 #   (prints a table of prior quantiles)
 #
 # Run from the project folder:  source("R/02_prior_predictive.R")
@@ -81,3 +83,27 @@ figure <- bayesplot_grid(plot_curves, plot_median, plot_time_ratio,
 ggsave("figures/02_prior_predictive.png", figure,
        width = 16, height = 4.8, dpi = 150, bg = "white")
 cat("\nSaved figures/02_prior_predictive.png\n")
+
+
+# ---- our priors compared with much wider priors ------------------------------
+# Share of prior draws whose median time to vision loss is implausible: shorter than
+# one day or longer than 100 years. The wider priors are those of the sensitivity
+# analysis (05).
+fit_m2_prior_wide <- brm(formula_m2, data = data_eyes, family = weibull(),
+                         prior = priors_hierarchical_wide, sample_prior = "only",
+                         chains = 4, iter = 1000, seed = SEED, refresh = 0)
+draws_wide <- as_draws_df(fit_m2_prior_wide)
+median_untreated_wide <- weibull_median(draws_wide$b_Intercept, draws_wide$shape)
+
+share_implausible <- function(median_months) {
+  mean(median_months < 1 / 30 | median_months > 1200)   # 1 day, 100 years (in months)
+}
+prior_check <- data.frame(
+  priors = c("main", "wide"),
+  share_implausible = round(c(share_implausible(median_untreated),
+                              share_implausible(median_untreated_wide)), 3)
+)
+write.csv(prior_check, "results/02_prior_check.csv", row.names = FALSE)
+cat("\n==== Share of prior draws with a median time < 1 day or > 100 years ====\n")
+print(prior_check, row.names = FALSE)
+cat("\nSaved results/02_prior_check.csv\n")

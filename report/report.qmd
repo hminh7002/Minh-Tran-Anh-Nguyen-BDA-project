@@ -56,6 +56,9 @@ cmp_eye  <- rd("04_compare_eye.csv")
 cmp_pat  <- rd("04_compare_patient.csv")
 t1   <- rd("01_counts.csv")
 pairs <- rd("01_pairs.csv")
+prior_check <- rd("02_prior_check.csv")
+pc_main <- prior_check$share_implausible[prior_check$priors == "main"]
+pc_wide <- prior_check$share_implausible[prior_check$priors == "wide"]
 
 # posterior summary lookup: model, variable, column
 P  <- function(m, v, col = "median") ps[ps$model == m & ps$variable == v, col]
@@ -102,9 +105,7 @@ shared-frailty model and estimated a treatment log hazard ratio of −0.92 (a 60
 @geerdens2018 modelled how the dependence between the eyes changes with age at onset using conditional
 copulas; and @sun2020 fitted a copula model with Weibull margins. These analyses use the data to
 demonstrate a statistical method, are not Bayesian, and report the treatment effect as one hazard
-ratio or coefficient. (Note: the help page of the data cites "Blair et al. (1976), American Journal of
-Ophthalmology 81:383–396"; that volume and page range is actually DRS Report 1 [@drs1], which we cite
-for the study design.)
+ratio or coefficient.
 
 **What is new here.** We carry out the full Bayesian workflow [@gelman2020workflow] on this clinical
 question: prior predictive checks, convergence diagnostics, posterior predictive checks suited to
@@ -274,9 +275,9 @@ where `censored = 1 - status` marks the right-censored eyes, as `brms` expects.
 
 # Priors
 
-All parameters have proper, weakly informative priors (@tbl-priors). We did not leave any `brms`
-default prior in place: every parameter class of the models (intercept, coefficients, shape and the
-group-level standard deviation) has the prior below.
+All parameters have proper, weakly informative priors that we chose ourselves (@tbl-priors). Without
+them, `brms` would use its own default priors, some of which are flat (improper); none of these
+defaults is used here.
 
 | parameter | prior | reasoning |
 |:----------|:------|:----------------------------------------|
@@ -300,11 +301,12 @@ values: the intercept prior (mean time about 5 years) gives a risk of vision los
 roughly 45% for a constant hazard, in line with untreated high-risk eyes progressing faster than the
 DRS average of 26%.
 
-**First attempt and prior predictive check.** Looser priors (for example normal(0, 2) on the
-coefficients and gamma(1, 0.5) on the shape) implied absurd data: many prior draws had a median time to
-vision loss of less than a day or of thousands of years. We therefore sampled from the priors of M2
-alone (`sample_prior = "only"`) and checked what they imply before looking at the posterior
-(@fig-prior).
+**Prior predictive check.** We sampled from the priors of M2 alone (`sample_prior = "only"`) and
+checked what they imply before looking at the posterior (@fig-prior). Priors that look harmless on the
+parameter scale can imply absurd data: with the much wider priors of Section 9 (normal(0, 2) on the
+coefficients, gamma(1, 0.5) on the shape), `r pct(pc_wide)` of the prior draws give an untreated eye a
+median time to vision loss shorter than one day or longer than 100 years. With our priors this share is
+`r pct(pc_main, 1)`.
 
 ![Prior predictive check for M2. Left: Kaplan–Meier curves of data simulated from the prior (light) and of the observed data (dark). Middle: prior distribution of the median time to vision loss of an untreated eye. Right: prior distribution of the treatment time ratio.](../figures/02_prior_predictive.png){#fig-prior width=100%}
 
@@ -340,8 +342,6 @@ fits <- list(
   M3 = fit_model(formula_m3, priors_hierarchical, "m3")
 )
 ```
-
-Each model takes well under a minute to sample on a laptop.
 
 # Convergence diagnostics
 
@@ -676,8 +676,8 @@ This section must describe what *we* learned. The points below are only suggesti
 :::
 
 * Censored data change the likelihood: an eye that has not lost vision yet still carries information,
-  through the survival function S(t). Standard posterior predictive plots had to be replaced by
-  Kaplan–Meier overlays.
+  through the survival function S(t). Standard posterior predictive plots do not work for censored
+  data, so we used Kaplan–Meier overlays.
 * The usual model checks looked at eyes one by one and could not see the dependence between the two eyes;
   a test statistic designed for the question (both eyes lost) made the problem of the pooled model visible.
 * Cross-validation answers a specific prediction question. Leaving out one eye and leaving out a whole
@@ -692,7 +692,7 @@ This section must describe what *we* learned. The points below are only suggesti
 The course requires reporting whether and how AI was used (Aalto guidelines on AI in teaching, points 5
 and 6). Describe honestly which tools were used and for which parts, for example: an AI assistant
 (Claude, Anthropic) was used to write and run parts of the analysis code (data exploration, the
-extended sensitivity analysis and the clinical quantities) and to draft the text of this report, which
+sensitivity analysis and the clinical quantities) and to draft the text of this report, which
 we then checked, corrected and rewrote.
 :::
 

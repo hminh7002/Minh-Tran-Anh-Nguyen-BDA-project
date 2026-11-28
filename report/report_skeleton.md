@@ -44,7 +44,8 @@ the scripts the text updates itself. A few numbers are typed in by hand; they ar
 
 - Table of priors with reasons in months / time ratios; all proper, no brms defaults left.
 - Background: DRS effect size (reference `drs8`).
-- Prior predictive check, Figure 2 (`R/02_prior_predictive.R`).
+- Prior predictive check, Figure 2 (`R/02_prior_predictive.R`); share of implausible prior median
+  times for our priors vs the wide priors (`results/02_prior_check.csv`).
 - Hand-typed numbers: prior 90% interval of the median time "2 to 270 months" (printed by
   `R/02_prior_predictive.R`).
 - To do: if possible add a clinical source for the untreated risk to support the intercept prior
