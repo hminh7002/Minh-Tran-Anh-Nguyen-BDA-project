@@ -79,11 +79,12 @@ n_pat <- 197
 
 # Introduction
 
-Diabetic retinopathy is damage to the retina caused by diabetes and is one of the leading causes of
-blindness in working-age adults. In the 1970s the Diabetic Retinopathy Study (DRS) tested whether
-laser photocoagulation, burning small spots into the retina to stop the growth of fragile new blood
-vessels, could delay vision loss. Each patient had one eye randomly chosen for laser treatment, while
-the other eye was left untreated and served as a control [@drs1].
+Diabetic retinopathy, damage to the retina caused by diabetes, is the most serious eye complication of
+diabetes; people with diabetes are about 25 times more likely to go blind than the average person
+[@bhavsar2004]. Between 1972 and 1975 the Diabetic Retinopathy Study (DRS) enrolled 1758 patients to
+test whether laser photocoagulation could prevent severe vision loss. In each patient one eye was
+randomly assigned to treatment, with either an argon laser or a xenon arc, and the other eye was left
+untreated as a control [@drs1; @bhavsar2004].
 
 We analyse a 197-patient subset of this study, distributed as the `retinopathy` data set of the R package
 `survival` [@therneau_survival], with Bayesian survival models. We ask three questions:
@@ -290,7 +291,7 @@ defaults is used here.
 
 **Background.** In the full DRS, photocoagulation reduced the risk of severe visual loss by 50% or
 more [@drs8]; at 3 years about 26% of untreated and 11% of treated eyes had severe visual loss
-[@drs2]. A large protective effect is therefore plausible, and our coefficient prior easily allows it
+[DRS Report 2, @drs2; as summarised in @bhavsar2004]. A large protective effect is therefore plausible, and our coefficient prior easily allows it
 (a hazard reduction of 50–60% corresponds to a time ratio of about 2–2.5 when $k \approx 1$). We nevertheless
 kept the treatment prior centred at zero, for two reasons. First, the treatment effect is the main
 quantity we want to learn from the data, and a prior that assumes no direction makes the result
@@ -647,6 +648,11 @@ For the laser type the data are inconclusive: the probability that argon gives t
 * **The laser variable.** Its main effect describes the patients, not the laser, which is easy to
   misread. A cleaner parameterisation would include laser type only through its interaction with
   treatment.
+* **Later treatment of control eyes.** In 1976, after the first results, the DRS protocol was changed so
+  that untreated eyes with high-risk characteristics could also be treated [@bhavsar2004]. The data
+  documentation does not say how such eyes are recorded. If some control eyes were treated during
+  follow-up, the difference between treated and untreated eyes, and hence the treatment benefit, would be
+  underestimated.
 * **The data.** We analyse a 50% subsample of one high-risk group, treated with 1970s laser technology;
   the absolute risks cannot be transferred directly to today's patients and treatments. The time scale
   starts 6.5 months after treatment, so the model says nothing about the first 6.5 months. We assume that
@@ -705,8 +711,9 @@ we then checked, corrected and rewrote.
 
 # Appendix: code {.unnumbered}
 
-All code is in the project repository; the scripts are run in this order. `R/common.R` holds the data
-preparation, priors and model formulas shared by all scripts.
+All code is in the project repository,
+<https://github.com/hminh7002/Minh-Tran-Anh-Nguyen-BDA-project>; the scripts are run in this order.
+`R/common.R` holds the data preparation, priors and model formulas shared by all scripts.
 
 **R/common.R**
 
