@@ -282,7 +282,7 @@ defaults is used here.
 
 | parameter | prior | reasoning |
 |:----------|:------|:----------------------------------------|
-| intercept $\alpha$ (log mean time in months for an average eye) | normal(4.1, 1) | log(60) = 4.1: mean time to vision loss around 5 years for high-risk eyes; the 95% prior range of about 8 months to 40 years allows much faster or slower progression |
+| intercept $\alpha$ (log mean time in months for an average eye) | normal(4.1, 1) | log(60) = 4.1: mean time to vision loss around 5 years for high-risk eyes; the 95% prior range of about 8 months to 36 years allows much faster or slower progression |
 | coefficients $\beta$ | normal(0, 0.75) | centred at no effect, so the prior does not assume that treatment helps; 95% of time ratios between 1/4.4 and 4.4, which covers every plausible effect of a single treatment or patient characteristic |
 | Weibull shape $k$ | gamma(4, 4) | mean 1 (constant hazard), 90% between 0.34 and 1.94: allows decreasing or increasing hazards but rules out extreme shapes |
 | $\sigma_u$ (sd of patient effects) | exponential(2) | mean 0.5 on the log-time scale, i.e. typical patient-to-patient time ratios of about 1.6; still allows large patient variation |
@@ -298,9 +298,12 @@ quantity we want to learn from the data, and a prior that assumes no direction m
 convincing to a sceptical reader. Second, our 197 patients are a random half of the DRS high-risk group,
 so the published DRS results are partly based on *the same patients*: using them for an informative prior
 would count the same data twice. The DRS numbers were used only to check that the priors allow realistic
-values: the intercept prior (mean time about 5 years) gives a risk of vision loss within 3 years of
-roughly 45% for a constant hazard, in line with untreated high-risk eyes progressing faster than the
-DRS average of 26%.
+values. Because `brms` centres the predictors, the intercept describes an average eye, which is half
+treated. At the prior mean of the intercept (mean time 5 years) and with a constant hazard, the risk of
+vision loss within 3 years after treatment (29.5 months on the shifted time scale) is about 39%. The DRS
+figures above correspond to about 18% for an average of treated and untreated eyes, that is, to an
+intercept of about 5.0, which lies within one prior standard deviation of the prior mean. Our prior is
+thus centred on somewhat faster progression than the DRS figures, but covers them easily.
 
 **Prior predictive check.** We sampled from the priors of M2 alone (`sample_prior = "only"`) and
 checked what they imply before looking at the posterior (@fig-prior). Priors that look harmless on the
@@ -412,8 +415,10 @@ eyes. We compute *T* for 1000 data sets replicated from each model (@fig-pairs).
 The observed value is 0.18. The pooled model M1 treats the eyes as independent and underestimates
 this share (replicated median 0.11, posterior predictive p-value 0.01): it does not produce enough
 patients in whom both eyes are lost. M2 and M3 reproduce it well (replicated median 0.16, posterior
-predictive p-values about 0.3). This is direct evidence that the two eyes of a patient are dependent
-and that the patient effect is needed.
+predictive p-values about 0.3). For M2 and M3 the replicated data reuse the estimated patient effects,
+which were learned from these same pairs, so their agreement with the data is partly expected. The
+informative result is the failure of M1: a model that ignores the pairing cannot produce enough patients
+who lose both eyes, so the two eyes of a patient are dependent and the patient effect is needed.
 
 # Model comparison
 
@@ -443,9 +448,11 @@ kbad <- function(m) D(loo_eye, m, "k_bad") + D(loo_eye, m, "k_very_bad")
 
 * **Leave-one-eye-out (PSIS-LOO)** asks: how well do we predict one eye of a patient whose other eye we
   have seen? This is cheap to compute from the existing fits with Pareto-smoothed importance sampling.
-* **Leave-patients-out (grouped 10-fold cross-validation)** asks: how well do we predict both eyes of a
+* **Leave-patients-out (grouped 10-fold cross-validation)** asks: how well do we predict each eye of a
   completely new patient? The patients are split into 10 groups; each model is refitted 10 times, each
-  time leaving one group of patients out and predicting their eyes. All models use the same folds.
+  time leaving one group of patients out and predicting their eyes. All models use the same folds. The
+  elpd is a sum over eyes, so it scores the prediction of each eye separately and does not reward
+  getting the dependence between the two eyes right; that is checked in Section 7.
 
 **Results (@tbl-loo).** In leave-one-eye-out, both hierarchical models predict clearly better than the
 pooled model: M1 is `r f2(abs(diff_e("M1")), 1)` elpd points worse than the best model (SE
@@ -467,7 +474,7 @@ The leave-one-eye-out values of M2 and M3 are therefore somewhat optimistic. The
 estimates do not depend on importance sampling and have no such problem, which is another reason to
 prefer them for the main comparison.
 
-**Which model do we prefer?** The models predict new patients about equally well, so predictive accuracy
+**Which model do we prefer?** The models predict the eyes of new patients about equally well, so predictive accuracy
 alone does not separate them. We still prefer the hierarchical models for inference: M1 is clearly
 worse at predicting the second eye of a patient and fails the targeted check of the eye pairs
 (@fig-pairs), so it misrepresents the data-generating process even though its average predictions for
@@ -498,8 +505,8 @@ kable(pss[, c("model", "variable", "prior", "likelihood", "diagnosis")], row.nam
 ```
 
 The prior sensitivity of every parameter is small (@tbl-ps). It reaches the 0.05 threshold only for the
-treatment coefficient (about 0.06 in M1 and M2), $\sigma_u$ (about 0.06) and the adult-onset interaction in M3
-(about 0.09), which `priorsense` labels as a *potential* prior-data conflict. For the hierarchical
+treatment coefficient in M1 and M2 (about 0.06), $\sigma_u$ (about 0.06), and in M3 the adult-onset
+coefficient (about 0.05) and the adult-onset interaction (about 0.09), which `priorsense` labels as a *potential* prior-data conflict. For the hierarchical
 models the likelihood power-scaling was unreliable: its importance-sampling Pareto-k values were high
 (dashed lines in @fig-powerscale), which is expected when the likelihood of a model with 197
 patient effects is scaled. We therefore do not interpret the large likelihood values for the shape and
@@ -538,15 +545,17 @@ shrink the effects slightly, our estimated treatment benefits are, if anything, 
 ```{r}
 #| label: tbl-post
 #| tbl-cap: "Posterior medians and 90% credible intervals. Coefficients are shown as time ratios exp(b): values above 1 mean a longer time to vision loss."
-lab <- c(b_trt = "treatment (M3: juvenile onset, xenon)", b_typeadult = "adult vs juvenile onset",
-         b_laserargon = "argon vs xenon patients (baseline)", b_risk_c = "risk score (+1)",
+lab <- c(b_trt = "treatment (M3: juvenile onset, xenon)",
+         b_typeadult = "adult vs juvenile onset (M3: untreated eyes)",
+         b_laserargon = "argon vs xenon patients (M3: untreated eyes)", b_risk_c = "risk score (+1)",
          `b_trt:typeadult` = "extra treatment effect in adult onset",
          `b_trt:laserargon` = "extra treatment effect with argon")
 rows <- lapply(c("M1", "M2", "M3"), function(m) {
   x <- ps[ps$model == m & ps$variable != "b_Intercept", ]
   is_b <- !is.na(x$time_ratio_median)
   lab_m <- lab
-  if (m != "M3") lab_m["b_trt"] <- "treatment"
+  if (m != "M3") lab_m[c("b_trt", "b_typeadult", "b_laserargon")] <-
+    c("treatment", "adult vs juvenile onset", "argon vs xenon patients (baseline)")
   data.frame(model = m,
              quantity = ifelse(is_b, lab_m[x$variable],
                                ifelse(x$variable == "shape", "Weibull shape k", "sd of patient effects")),
@@ -577,6 +586,12 @@ patients are about as large as the effect of the treatment itself.
 In M3, the treatment time ratio is `r TR("M3", "b_trt")` for juvenile-onset patients, and the
 treatment effect in adult-onset patients is larger by a factor of `r TR("M3", "b_trt:typeadult")`. The
 argon-vs-xenon interaction is `r TR("M3", "b_trt:laserargon")`, an interval that includes 1.
+Because of the interactions, the M3 rows for diabetes type and laser in @tbl-post compare untreated eyes
+only. This is why the adult-onset time ratio is lower in M3 (`r f2(P("M3", "b_typeadult", "time_ratio_median"))`)
+than in M2 (`r f2(P("M2", "b_typeadult", "time_ratio_median"))`): M2 has one value for treated and untreated
+eyes, whereas in M3 untreated adult-onset eyes lose vision sooner than juvenile-onset ones and treated
+adult-onset eyes later (time ratio about
+`r f2(exp(P("M3", "b_typeadult") + P("M3", "b_trt:typeadult")), 1)`).
 
 ```{r}
 #| label: tbl-clin
@@ -621,9 +636,9 @@ For the laser type the data are inconclusive: the probability that argon gives t
 
 **Answers to the research questions.**
 
-1. Laser treatment roughly halves the risk of vision loss: it multiplies the typical time to vision loss
-   by about 2.6 and reduces the 5-year risk from about 54% to about 32% (about one case prevented per
-   4–5 treated eyes).
+1. Laser treatment substantially lowers the risk of vision loss: it multiplies the typical time to
+   vision loss by about 2.6 and reduces the 5-year risk from about 54% to about 32%, a relative reduction
+   of about 40% (about one case prevented per 4–5 treated eyes).
 2. The benefit is clearly larger in adult-onset diabetes (5-year risk reduction about 33 percentage
    points, versus about 14 in juvenile onset). We cannot tell whether xenon or argon is better.
 3. The two eyes of a patient are strongly dependent ($\sigma_u$ ≈ 1.1). Modelling this hardly changes the
@@ -666,13 +681,13 @@ For the laser type the data are inconclusive: the probability that argon gives t
 
 # Conclusion
 
-Laser photocoagulation substantially delays vision loss in high-risk diabetic retinopathy: it roughly
-halves the 5-year risk of vision loss, and about one case is prevented for every four to five treated
+Laser photocoagulation substantially delays vision loss in high-risk diabetic retinopathy: it lowers the
+5-year risk of vision loss from about 54% to about 32%, and about one case is prevented for every four to five treated
 eyes. The benefit is much larger for adult-onset diabetes than for juvenile-onset diabetes, while the
 data cannot distinguish between xenon and argon lasers. The two eyes of a patient are strongly
 dependent; a hierarchical model with a patient effect is needed to describe this, although it changes the
 estimated treatment effect very little. These conclusions are robust to the choice of priors, and the
-models pass the posterior predictive checks except for a small misfit late in the follow-up.
+hierarchical models pass the posterior predictive checks except for a small misfit late in the follow-up.
 
 # Self-reflection
 

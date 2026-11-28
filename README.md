@@ -5,9 +5,11 @@ Authors: **Minh Tran** and **Anh Nguyen**.
 
 ## Questions
 
-How much does laser photocoagulation delay vision loss in patients with high-risk diabetic retinopathy.
-Does the benefit of photocoagulation differ between juvenile- and adult-onset diabetes or between
-xenon and argon lasers?
+1. How much does laser photocoagulation delay vision loss in patients with high-risk diabetic
+   retinopathy?
+2. Does the benefit of photocoagulation differ between juvenile- and adult-onset diabetes or between
+   xenon and argon lasers?
+3. How strongly are the two eyes of one patient related, and does modelling this change the conclusions?
 
 We answer this with Bayesian Weibull survival models that account for right-censoring and for the fact
 that both eyes of a patient are correlated (a patient-level random effect, also called a frailty).
@@ -60,11 +62,21 @@ d = pd.read_csv(url).drop(columns="rownames")
 | model | description |
 |---|---|
 | M1 pooled | Weibull model, `trt + type + laser + risk`, eyes treated as independent |
-| M2 hierarchical | M1 + patient random intercept `(1 | id)` |
+| M2 hierarchical | M1 + patient random intercept `(1 \| id)` |
 | M3 hierarchical + interactions | M2 + `trt:type` and `trt:laser` |
 
 All models are fitted with `brms` (Stan backend `cmdstanr`) using weakly informative priors, and
-compared with leave-one-patient-out cross-validation. Details: the report, [`report/report.pdf`](report/report.pdf).
+compared with leave-one-eye-out (PSIS-LOO) and leave-patients-out (grouped 10-fold) cross-validation.
+Details: the report, [`report/report.pdf`](report/report.pdf).
+
+## Main findings
+
+- Laser treatment multiplies the typical time to vision loss by about 2.6 (90% CI 1.9–3.5) and lowers
+  the 5-year risk of vision loss from about 54% to 32%: about one case prevented per 4–5 treated eyes.
+- The benefit is larger in adult-onset diabetes (5-year risk reduction about 33 vs 14 percentage
+  points); xenon and argon lasers cannot be distinguished.
+- The two eyes of a patient are strongly dependent. The patient effect hardly changes the treatment
+  effect, but the pooled model cannot reproduce how often both eyes are lost.
 
 ## Repository structure
 
@@ -87,8 +99,7 @@ compared with leave-one-patient-out cross-validation. Details: the report, [`rep
 └── report/
     ├── report.qmd               # the report (Quarto); renders to report.pdf
     ├── report.pdf
-    ├── references.bib
-    └── report_skeleton.md       # section-by-section plan, rubric mapping, to-dos
+    └── references.bib
 ```
 
 ### Naming convention

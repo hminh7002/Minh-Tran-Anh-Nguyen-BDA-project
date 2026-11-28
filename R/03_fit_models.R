@@ -67,7 +67,7 @@ posterior_summary <- function(fit) {
 }
 summary_table <- bind_rows(lapply(fits, posterior_summary), .id = "model") |>
   relocate(model, .after = `95%`) |>
-  mutate(across(where(is.numeric), \(x) round(x, 3)))
+  mutate(across(where(is.numeric), \(x) round(x, 4)))
 
 write.csv(summary_table, "results/03_posterior_summary.csv", row.names = FALSE)
 cat("\n==== Posterior medians and 90% intervals (time ratio = exp(coefficient)) ====\n")

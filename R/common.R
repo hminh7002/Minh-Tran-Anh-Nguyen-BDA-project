@@ -49,7 +49,7 @@ formula_m3 <- bf(futime | cens(censored) ~ trt * type + trt * laser + risk_c + (
 # brms models log(mean time to vision loss in months) = Intercept + b * predictors,
 # so exp(b) is a time ratio: b > 0 means vision loss happens later.
 # The Intercept prior is for an average eye (brms centres the predictors).
-#   Intercept: log(60), i.e. mean ~5 years; 95% between ~8 months and ~40 years
+#   Intercept: log(60), i.e. mean ~5 years; 95% between ~8 months and ~36 years
 #   b:         95% of time ratios between 1/4.4 and 4.4
 #   shape:     mean 1 (constant hazard), 90% between 0.34 and 1.94
 priors_pooled <- c(
