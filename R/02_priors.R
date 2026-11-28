@@ -58,19 +58,14 @@ p1 <- ppc_km_overlay(d$futime, yrep_cap[1:50, ], status_y = d$status) +
        x = "months", y = "share of eyes without vision loss") +
   theme_project() + theme(legend.position = c(0.85, 0.85), legend.title = element_blank())
 
-# median time on a log axis; show 1 week - 100 years and report what falls outside
+# median time to vision loss on a log axis (all draws shown);
+# labels are placed far enough apart on the log scale that they never overlap
 mt <- median_time(eta_untr, k)
-lo <- 0.25; hi <- 1200                          # months: 1 week, 100 years
-share_out <- mean(mt < lo | mt > hi)
-p2 <- ggplot(data.frame(m = pmin(pmax(mt, lo), hi)), aes(m)) +
-  geom_histogram(bins = 50, fill = "#2a78d6", colour = "white", linewidth = 0.2) +
-  scale_x_log10(breaks = c(0.25, 1, 12, 120, 1200),
-                labels = c("1 week", "1 month", "1 year", "10 years", "100 years"),
-                limits = c(lo * 0.8, hi * 1.25)) +
-  labs(title = "Prior: median time to vision loss (untreated eye)",
-       subtitle = sprintf("%.0f%% of draws fall outside this range (piled at the edges)",
-                          100 * share_out),
-       x = "time (log scale)", y = "draws") +
+p2 <- ggplot(data.frame(m = mt), aes(m)) +
+  geom_histogram(bins = 60, fill = "#2a78d6", alpha = 0.7) +
+  scale_x_log10(breaks = c(1 / (30 * 24 * 60), 1 / (30 * 24), 1 / 30, 1, 120),
+                labels = c("1 minute", "1 hour", "1 day", "1 month", "10 years")) +
+  labs(title = "Prior: median time to vision loss (untreated eye)", x = NULL, y = "draws") +
   theme_project()
 
 p3 <- ggplot(data.frame(tr = exp(dr$b_trt)), aes(tr)) +
