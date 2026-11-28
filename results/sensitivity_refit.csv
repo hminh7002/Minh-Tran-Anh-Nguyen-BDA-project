@@ -1,0 +1,13 @@
+"prior","quantity","q5","median","q95"
+"main priors","time ratio, juvenile onset",1.11,1.69,2.65
+"main priors","time ratio, adult onset",2.5,4.13,7.28
+"main priors","extra effect in adults (ratio)",1.44,2.44,4.15
+"main priors","argon vs xenon (ratio)",0.67,1.15,1.91
+"main priors","sd of patient effects",0.83,1.08,1.34
+"main priors","Weibull shape",0.85,0.98,1.13
+"wide priors","time ratio, juvenile onset",1.01,1.64,2.8
+"wide priors","time ratio, adult onset",2.8,4.83,8.86
+"wide priors","extra effect in adults (ratio)",1.62,2.96,5.53
+"wide priors","argon vs xenon (ratio)",0.61,1.14,2.08
+"wide priors","sd of patient effects",0.87,1.14,1.41
+"wide priors","Weibull shape",0.84,0.98,1.12

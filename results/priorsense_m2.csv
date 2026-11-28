@@ -1,0 +1,7 @@
+"variable","prior","likelihood","diagnosis"
+"b_trt",0.0643223283882347,0.306686410741944,"potential prior-likelihood conflict"
+"b_typeadult",0.0232498480674952,0.14430909132689,"-"
+"b_laserargon",0.0248882881346948,0.0733683754203283,"-"
+"b_risk_c",0.012259790830611,0.101446531904465,"-"
+"shape",0.00710356674811747,1.54831493337832,"-"
+"sd_id__Intercept",0.0750136117403805,2.10421258626931,"potential prior-likelihood conflict"
