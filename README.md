@@ -22,11 +22,12 @@ Retinopathy Study as analysed by Huster, Brookmeyer & Self (1989), *Biometrics* 
 - Outcome: months until visual acuity fell below 5/200 at two consecutive visits ("vision loss"),
   shifted by 6.5 months (see *Time scale* below); right-censored by death, dropout or end of study.
 
-**Time scale (the 6.5-month shift).** Eyes were examined every 3 months, and vision loss counted only
-when visual acuity was below 5/200 at two visits in a row. So no eye could be recorded as having lost
-vision right after treatment: two visits 3 months apart already take about 6 months, and the data
-documentation gives 6.5 months as the minimum possible time to vision loss. The data set subtracts this
-6.5 months from every follow-up time. Time 0 in the data and in our graphs therefore means 6.5 months
+**Time scale (the 6.5-month shift).** From the data documentation
+(<https://vincentarelbundock.github.io/Rdatasets/doc/survival/retinopathy.html>): "For each eye, the
+event of interest was the time from initiation of treatment to the time when visual acuity dropped below
+5/200 two visits in a row. Thus there is a built-in lag time of approximately 6 months (visits were
+every 3 months). Survival times in this dataset are the actual time to vision loss in months, minus the
+minimum possible time to event (6.5 months)." So time 0 in the data and in our graphs means 6.5 months
 after treatment, and *t* months on our axes means *t* + 6.5 months after treatment.
 
 | column | meaning |

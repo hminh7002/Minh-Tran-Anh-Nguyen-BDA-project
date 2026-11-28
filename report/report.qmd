@@ -131,12 +131,19 @@ other eye received no treatment. The variables we use are listed in @tbl-vars.
 
 : Variables of the `retinopathy` data used in the analysis. {#tbl-vars}
 
-**Outcome and the 6.5-month shift.** The event is *vision loss*: visual acuity below 5/200 at two
-consecutive follow-up visits. Eyes were examined every 3 months, and vision loss only counted when it
-was seen at two visits in a row. Therefore no eye could be recorded as having lost vision right after
-treatment: two visits 3 months apart already take about 6 months, and the data documentation gives
-6.5 months as the minimum possible time to vision loss. The data set subtracts this 6.5 months from
-every follow-up time [@therneau_survival]. Time 0 in the data and in all our figures therefore means
+**Outcome and the 6.5-month shift.** The outcome and the time scale are defined in the documentation
+of the data set [@retinopathy_doc]:
+
+> "For each eye, the event of interest was the time from initiation of treatment to the time when
+> visual acuity dropped below 5/200 two visits in a row. Thus there is a built-in lag time of
+> approximately 6 months (visits were every 3 months). Survival times in this dataset are the actual
+> time to vision loss in months, minus the minimum possible time to event (6.5 months). Censoring was
+> caused by death, dropout, or end of the study."
+
+We did not define the event ourselves: *vision loss* (visual acuity below 5/200 at two consecutive
+visits) is the endpoint of the original study. Because the loss had to be confirmed at a second visit,
+no eye could be recorded as having lost vision right after treatment, and the times in the data have the
+minimum possible time of 6.5 months subtracted. Time 0 in the data and in all our figures therefore means
 6.5 months after treatment, and *t* months on our time axes means *t* + 6.5 months after treatment.
 When we report clinical risks (Section 10) we convert back to time since treatment, so "3 years" means
 36 months after treatment (`futime` = 29.5).
