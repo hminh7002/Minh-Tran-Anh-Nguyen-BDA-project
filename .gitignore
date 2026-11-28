@@ -12,3 +12,11 @@ fits/
 Thumbs.db
 .vscode/
 .ipynb_checkpoints/
+# Quarto build files
+.quarto/
+**/*_files/
+report/report.typ
+Rplots.pdf
+
+/.quarto/
+**/*.quarto_ipynb

@@ -1,0 +1,11 @@
+"variable","group","treatment","eyes","vision_loss","censored","share_lost"
+"all","all","untreated",197,101,96,0.51
+"all","all","treated",197,54,143,0.27
+"type","juvenile","untreated",114,51,63,0.45
+"type","juvenile","treated",114,36,78,0.32
+"type","adult","untreated",83,50,33,0.6
+"type","adult","treated",83,18,65,0.22
+"laser","xenon","untreated",100,51,49,0.51
+"laser","xenon","treated",100,25,75,0.25
+"laser","argon","untreated",97,50,47,0.52
+"laser","argon","treated",97,29,68,0.3

@@ -1,0 +1,5 @@
+"question","probability"
+"time ratio larger in adult onset: P(b_trt:typeadult > 0)",0.996
+"5-year ARR larger in adult onset than juvenile onset",0.996
+"time ratio larger with argon: P(b_trt:laserargon > 0)",0.657
+"5-year ARR larger with argon than xenon",0.644

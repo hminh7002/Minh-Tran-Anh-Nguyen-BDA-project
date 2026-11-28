@@ -1,0 +1,714 @@
+---
+title: "Laser treatment and vision loss in diabetic retinopathy: a Bayesian survival analysis"
+subtitle: "Bayesian Data Analysis, Aalto University, 2026 — course project"
+author:
+  - Minh Tran
+  - Anh Nguyen
+date: today
+date-format: "D MMMM YYYY"
+format:
+  typst:
+    papersize: a4
+    margin:
+      x: 2.2cm
+      y: 2.2cm
+    fontsize: 10.5pt
+    toc: true
+    toc-depth: 1
+    section-numbering: "1.1"
+    fig-format: png
+    citeproc: true
+    callout-icon: false
+bibliography: references.bib
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+root <- normalizePath("..")
+knitr::opts_knit$set(root.dir = root)
+library(knitr)
+
+rd  <- function(f) read.csv(file.path(root, "results", f), check.names = FALSE)
+f2  <- function(x, d = 2) formatC(round(x, d), digits = d, format = "f")
+ci  <- function(lo, hi, d = 2) paste0(f2(lo, d), "–", f2(hi, d))
+pct <- function(x, d = 0) paste0(formatC(100 * x, digits = d, format = "f"), "%")
+
+ps   <- rd("posterior_summary.csv")
+conv <- rd("convergence.csv")
+cr   <- rd("clinical_risks.csv")
+het  <- rd("clinical_heterogeneity.csv")
+sens <- rd("sensitivity_refit.csv")
+loo_eye  <- rd("loo_eye.csv")
+cmp_eye  <- rd("compare_eye.csv")
+cmp_pat  <- rd("compare_patient.csv")
+t1   <- rd("table1_counts.csv")
+pairs <- rd("table1_pairs.csv")
+
+# posterior summary lookup: model, variable, column
+P  <- function(m, v, col = "median") ps[ps$model == m & ps$variable == v, col]
+TR <- function(m, v) sprintf("%s (90%% CI %s)", f2(P(m, v, "time_ratio_median")),
+                             ci(P(m, v, "time_ratio_q5"), P(m, v, "time_ratio_q95")))
+PAR <- function(m, v) sprintf("%s (90%% CI %s)", f2(P(m, v)), ci(P(m, v, "5%"), P(m, v, "95%")))
+# clinical lookup
+C  <- function(m, g, h, q, col = "median") cr[cr$model == m & cr$group == g & cr$horizon == h & cr$quantity == q, col]
+CR <- function(m, g, h, q) sprintf("%s (90%% CI %s)", pct(C(m, g, h, q)), paste0(pct(C(m, g, h, q, "q5")), "–", pct(C(m, g, h, q, "q95"))))
+NNT <- function(m, g, h) sprintf("%s (90%% CI %s)", f2(C(m, g, h, "NNT"), 1),
+                                 paste0(f2(C(m, g, h, "NNT", "q5"), 1), "–", f2(C(m, g, h, "NNT", "q95"), 1)))
+# sensitivity lookup
+S <- function(m, pr, q, col = "median") sens[sens$model == m & sens$prior == pr & sens$quantity == q, col]
+# model comparison lookup
+D  <- function(tab, m, col) tab[tab$model == m, col]
+n_pat <- 197
+```
+
+# Introduction
+
+Diabetic retinopathy is damage to the retina caused by diabetes and is one of the leading causes of
+blindness in working-age adults. In the 1970s the Diabetic Retinopathy Study (DRS) tested whether
+laser photocoagulation, burning small spots into the retina to stop the growth of fragile new blood
+vessels, could delay vision loss. Each patient had one eye randomly chosen for laser treatment, while
+the other eye was left untreated and served as a control [@drs1].
+
+We analyse a 197-patient subset of this study, distributed as the `retinopathy` data set of the R package
+`survival` [@therneau_survival], with Bayesian survival models. We ask three questions:
+
+1. **Treatment effect.** How much does laser treatment delay vision loss? We report this as a ratio of
+   typical times to vision loss and, more usefully for a clinician, as the probability of vision loss
+   within 3 and 5 years with and without treatment, the absolute risk reduction (ARR) and the number of
+   eyes that need to be treated to prevent one case of vision loss (NNT).
+2. **Who benefits most?** Does the benefit differ between juvenile-onset and adult-onset diabetes, and
+   between the two laser types (xenon and argon)?
+3. **Between-eye dependence.** How strongly are the two eyes of one patient related, and does modelling
+   this dependence change the conclusions or the predictions?
+
+**Earlier analyses.** This data set is a classic example for paired survival data. Huster, Brookmeyer
+and Self [-@huster1989] introduced it to demonstrate parametric models for paired (bivariate) survival
+times with covariates. The `survival` package uses it to illustrate Cox models with standard errors
+clustered by patient [@therneau_survival; @therneau2000]. @frailtysurv fitted a semiparametric gamma
+shared-frailty model and estimated a treatment log hazard ratio of −0.92 (a 60% lower hazard);
+@geerdens2018 modelled how the dependence between the eyes changes with age at onset using conditional
+copulas; and @sun2020 fitted a copula model with Weibull margins. These analyses use the data to
+demonstrate a statistical method, are not Bayesian, and report the treatment effect as one hazard
+ratio or coefficient. (Note: the help page of the data cites "Blair et al. (1976), American Journal of
+Ophthalmology 81:383–396"; that volume and page range is actually DRS Report 1 [@drs1], which we cite
+for the study design.)
+
+**What is new here.** We carry out the full Bayesian workflow [@gelman2020workflow] on this clinical
+question: prior predictive checks, convergence diagnostics, posterior predictive checks suited to
+censored data, model comparison with cross-validation that respects the paired structure (leaving out
+whole patients), and prior sensitivity analysis. Instead of a single coefficient we report clinically
+interpretable quantities with their full posterior uncertainty (absolute risks, ARR and NNT), we
+estimate whether the benefit differs by diabetes type and laser type, and we compare a model that
+ignores the eye pairs with models that account for them.
+
+# Data and analysis problem
+
+```{r}
+n_eyes <- 394
+lost_u <- t1$vision_loss[t1$variable == "all" & t1$treatment == "untreated"]
+lost_t <- t1$vision_loss[t1$variable == "all" & t1$treatment == "treated"]
+cens_share <- 1 - (lost_u + lost_t) / n_eyes
+pc <- function(u, t) pairs$Freq[pairs$untreated == u & pairs$treated == t]
+```
+
+The data contain one row per eye: `r n_pat` patients with high-risk diabetic retinopathy and
+`r n_eyes` eyes. They are a 50% random sample of the high-risk patients of the DRS
+[@huster1989; @therneau_survival]. For each patient, one eye was randomised to laser treatment and the
+other eye received no treatment. The variables we use are listed in @tbl-vars.
+
+| variable | meaning |
+|---|---|
+| `id` | patient identifier (two rows per patient) |
+| `trt` | 1 = laser-treated eye, 0 = untreated control eye |
+| `type` | type of diabetes: `juvenile` (diagnosed before age 20) or `adult` |
+| `laser` | laser used on the treated eye of this patient: `xenon` or `argon` |
+| `risk` | risk score of the eye, 6–12 (higher = more advanced retinopathy) |
+| `futime` | follow-up time in months (shifted, see below) |
+| `status` | 1 = vision loss observed, 0 = censored |
+
+: Variables of the `retinopathy` data used in the analysis. {#tbl-vars}
+
+**Outcome and the 6.5-month shift.** The event is *vision loss*: visual acuity below 5/200 at two
+consecutive follow-up visits. Eyes were examined every 3 months, and vision loss only counted when it
+was seen at two visits in a row. Therefore no eye could be recorded as having lost vision right after
+treatment: two visits 3 months apart already take about 6 months, and the data documentation gives
+6.5 months as the minimum possible time to vision loss. The data set subtracts this 6.5 months from
+every follow-up time [@therneau_survival]. Time 0 in the data and in all our figures therefore means
+6.5 months after treatment, and *t* months on our time axes means *t* + 6.5 months after treatment.
+When we report clinical risks (Section 10) we convert back to time since treatment, so "3 years" means
+36 months after treatment (`futime` = 29.5).
+
+**Censoring.** Follow-up ended by death, dropout or the end of the study for `r pct(cens_share)` of
+the eyes. For these eyes we only know that vision loss had not happened by the end of their follow-up.
+Ignoring censored eyes, or treating their follow-up time as an event time, would bias the results, so
+the models must include censoring in the likelihood.
+
+```{r}
+#| label: tbl-counts
+#| tbl-cap: "Number of eyes, observed vision loss and censored eyes by treatment, diabetes type and laser type."
+tt <- t1
+tt$share_lost <- pct(tt$share_lost)
+names(tt) <- c("variable", "group", "eye", "eyes", "vision loss", "censored", "share with vision loss")
+kable(tt, row.names = FALSE)
+```
+
+![First look at the data. Left: Kaplan–Meier estimates of the share of eyes without vision loss, by treatment. Middle: the same split by diabetes type. Right: outcome of both eyes for each patient. Time axis: months after treatment minus 6.5.](../figures/fig1_first_look.png){#fig-first width=100%}
+
+@tbl-counts and @fig-first give a first look. Vision loss was observed in `r lost_u` of 197 untreated
+eyes and in `r lost_t` of 197 treated eyes. The Kaplan–Meier curves separate early and stay apart. The
+middle panel suggests a larger benefit in adult-onset patients: untreated adult-onset eyes lose vision
+fastest, treated adult-onset eyes slowest. The right panel shows the paired structure: in
+`r pc("vision loss", "no vision loss")` patients only the untreated eye lost vision, in
+`r pc("no vision loss", "vision loss")` only the treated eye, in `r pc("vision loss", "vision loss")`
+both eyes and in `r pc("no vision loss", "no vision loss")` neither.
+
+**Why a hierarchical model.** The two eyes of a patient share the same person: the same diabetes,
+blood sugar control, blood pressure and general health, much of which is not in the data. The two eyes
+are therefore not independent observations. This gives the data a natural two-level structure (eyes
+within patients) that we model with a patient-level effect.
+
+# Models
+
+## Observation model: Weibull survival with right-censoring
+
+Let *y*~i~ be the follow-up time of eye *i* and *j*[*i*] the patient it belongs to. We use a Weibull
+observation model, a standard parametric model for time-to-event data. It has a shape parameter *k*
+and a scale λ~i~. The shape describes how the risk changes over time: *k* < 1 means the hazard
+(the instantaneous risk of vision loss) decreases over time, *k* = 1 means a constant hazard and
+*k* > 1 an increasing hazard. In `brms` [@burkner2017] the Weibull model is parameterised by its mean
+time μ~i~ with a log link [@brms_families]:
+
+```
+log(mu_i)  = eta_i                                   (linear predictor)
+lambda_i   = mu_i / Gamma(1 + 1/k)                   (scale)
+f(t)       = (k / lambda) (t / lambda)^(k-1) exp(-(t / lambda)^k)    (density)
+S(t)       = exp(-(t / lambda)^k)                    (survival function, P(T > t))
+```
+
+Censoring enters the likelihood directly. An eye with observed vision loss at time *y*~i~ contributes
+the density f(*y*~i~), and a censored eye contributes the survival probability S(*y*~i~), the
+probability that vision loss happens *after* the end of its follow-up:
+
+```
+p(y | parameters) = product over eyes with vision loss of  f(y_i | k, lambda_i)
+                  x product over censored eyes        of  S(y_i | k, lambda_i)
+```
+
+Because the linear predictor is on the log scale of the mean time, a coefficient *b* multiplies the
+typical time to vision loss by exp(*b*). We call exp(*b*) a **time ratio**: a time ratio of 2 for
+treatment means that a treated eye takes, on average, twice as long to lose vision. Positive
+coefficients therefore mean a protective effect. Time ratios are not hazard ratios: in this
+parameterisation the hazard ratio of a coefficient *b* is exp(−*k* *b*) [@brms_families], so a time ratio
+above 1 corresponds to a hazard ratio below 1.
+
+## Three models
+
+All three models use the same observation model and differ in the linear predictor η~i~.
+Here `adult`, `argon` and `trt` are 0/1 indicators and `risk_c` is the centred risk score.
+
+```
+M1 (pooled):        eta_i = a + b_trt trt_i + b_adult adult_i + b_argon argon_i + b_risk risk_c_i
+
+M2 (hierarchical):  eta_i = (same as M1) + u_j[i]
+                    u_j ~ normal(0, sigma_u)          one effect per patient j = 1..197
+
+M3 (hierarchical    eta_i = (same as M2) + b_trt:adult trt_i adult_i + b_trt:argon trt_i argon_i
+    + interactions)
+```
+
+* **M1, pooled.** Treats the 394 eyes as independent. This is the simplest reasonable model and the
+  baseline.
+* **M2, hierarchical.** Adds a patient-level effect *u*~j~ (in survival analysis called a *frailty*).
+  Both eyes of a patient share *u*~j~, so a patient with a positive *u*~j~ keeps vision longer in both
+  eyes. The population standard deviation σ~u~ is estimated from the data; this is what makes the model
+  hierarchical. A large σ~u~ means the two eyes of a patient behave very similarly.
+* **M3, hierarchical with interactions.** Lets the treatment effect differ by diabetes type and by laser
+  type. The time ratio of treatment is exp(*b*~trt~) for juvenile-onset patients treated with xenon,
+  exp(*b*~trt~ + *b*~trt:adult~) for adult-onset patients, and the argon-vs-xenon difference in the
+  treatment effect is exp(*b*~trt:argon~).
+
+**A note on `laser`.** The laser type is a property of the *patient*: it describes which laser was used
+on the treated eye, but the variable is recorded on both rows of the patient, including the untreated
+eye. The main effect *b*~argon~ therefore only measures whether the patients treated with argon had a
+different baseline risk from those treated with xenon (which, with randomised laser type, should be
+close to zero). It is not a laser effect. The question "which laser works better" is answered only by
+the interaction *b*~trt:argon~ in M3.
+
+The `brms` formulas are:
+
+```r
+f_m1 <- bf(futime | cens(cens) ~ trt + type + laser + risk_c)                    # M1
+f_m2 <- bf(futime | cens(cens) ~ trt + type + laser + risk_c + (1 | id))         # M2
+f_m3 <- bf(futime | cens(cens) ~ trt * type + trt * laser + risk_c + (1 | id))  # M3
+```
+
+where `cens = 1 - status` is the `brms` coding for right-censoring.
+
+# Priors
+
+All parameters have proper, weakly informative priors (@tbl-priors). We did not leave any `brms`
+default prior in place: every parameter class of the models (intercept, coefficients, shape and the
+group-level standard deviation) has the prior below.
+
+| parameter | prior | reasoning |
+|---|---|---|
+| intercept *a* (log mean time in months for an average eye) | normal(4.1, 1) | log(60) = 4.1: mean time to vision loss around 5 years for high-risk eyes; the 95% prior range of about 8 months to 40 years allows much faster or slower progression |
+| coefficients *b* | normal(0, 0.75) | centred at no effect, so the prior does not assume that treatment helps; 95% of time ratios between 1/4.4 and 4.4, which covers every plausible effect of a single treatment or patient characteristic |
+| Weibull shape *k* | gamma(4, 4) | mean 1 (constant hazard), 90% between 0.34 and 1.94: allows decreasing or increasing hazards but rules out extreme shapes |
+| σ~u~ (sd of patient effects) | exponential(2) | mean 0.5 on the log-time scale, i.e. typical patient-to-patient time ratios of about 1.6; still allows large patient variation |
+
+: Priors of all models. {#tbl-priors}
+
+**Background.** In the full DRS, photocoagulation reduced the risk of severe visual loss by 50% or
+more [@drs8]; at 3 years about 26% of untreated and 11% of treated eyes had severe visual loss
+[@drs2]. A large protective effect is therefore plausible, and our coefficient prior easily allows it
+(a hazard reduction of 50–60% corresponds to a time ratio of about 2–2.5 when *k* ≈ 1). We nevertheless
+kept the treatment prior centred at zero, for two reasons. First, the treatment effect is the main
+quantity we want to learn from the data, and a prior that assumes no direction makes the result
+convincing to a sceptical reader. Second, our 197 patients are a random half of the DRS high-risk group,
+so the published DRS results are partly based on *the same patients*: using them for an informative prior
+would count the same data twice. The DRS numbers were used only to check that the priors allow realistic
+values: the intercept prior (mean time about 5 years) gives a risk of vision loss within 3 years of
+roughly 45% for a constant hazard, in line with untreated high-risk eyes progressing faster than the
+DRS average of 26%.
+
+**First attempt and prior predictive check.** Looser priors (for example normal(0, 2) on the
+coefficients and gamma(1, 0.5) on the shape) implied absurd data: many prior draws had a median time to
+vision loss of less than a day or of thousands of years. We therefore sampled from the priors of M2
+alone (`sample_prior = "only"`) and checked what they imply before looking at the posterior
+(@fig-prior).
+
+![Prior predictive check for M2. Left: Kaplan–Meier curves of data simulated from the prior (light) and of the observed data (dark). Middle: prior distribution of the median time to vision loss of an untreated eye. Right: prior distribution of the treatment time ratio.](../figures/fig2_prior_predictive.png){#fig-prior width=100%}
+
+The simulated survival curves cover a wide but plausible range around the observed curve: some imply
+almost no vision loss, some imply that most eyes lose vision within a few years. The implied median time
+to vision loss of an untreated eye has a 90% prior interval of roughly 2 to 270 months, and the
+treatment time ratio is centred at 1 (no effect). The priors are therefore weakly informative: they
+rule out impossible values but leave the data to determine the answer. Their influence is tested in
+Section 9.
+
+# Implementation and computation
+
+The models were fitted with `brms` [@burkner2017] using the `cmdstanr` backend (Stan's
+No-U-Turn sampler). We used 4 chains with 2000 iterations each, of which 1000 were warm-up, giving 4000
+posterior draws per model. These are the defaults of `brms` and were sufficient (Section 6), so we did
+not need to increase `adapt_delta` or the tree depth. A fixed seed makes the results reproducible.
+The code that fits the models is (full scripts in the Appendix):
+
+```r
+priors_main <- c(prior(normal(4.1, 1),  class = Intercept),
+                 prior(normal(0, 0.75), class = b),
+                 prior(gamma(4, 4),     class = shape))
+prior_sd    <- prior(exponential(2), class = sd)
+
+fit <- function(formula, prior, name) {
+  brm(formula, data = d, family = weibull(), prior = prior,
+      chains = 4, iter = 2000, warmup = 1000, seed = 2026, refresh = 0,
+      backend = "cmdstanr", file = file.path("fits", name))
+}
+m1 <- fit(f_m1, priors_main, "m1")
+m2 <- fit(f_m2, c(priors_main, prior_sd), "m2")
+m3 <- fit(f_m3, c(priors_main, prior_sd), "m3")
+```
+
+Each model takes well under a minute to sample on a laptop.
+
+# Convergence diagnostics
+
+```{r}
+#| label: tbl-conv
+#| tbl-cap: "Convergence diagnostics over all parameters of each model (for M2 and M3 including the 197 patient effects)."
+cv <- conv
+names(cv) <- c("model", "parameters", "max R-hat", "min bulk-ESS", "min tail-ESS",
+               "divergences", "tree depth hits")
+kable(cv, row.names = FALSE)
+```
+
+@tbl-conv summarises the diagnostics over *all* parameters, including the 197 patient effects of M2
+and M3.
+
+* **R-hat.** R-hat compares the variation within and between chains; values close to 1 mean the four
+  chains have mixed and agree with each other. The largest R-hat of any parameter is
+  `r max(conv$max_rhat)`, below the recommended threshold of 1.01, for all three models.
+* **Effective sample size.** Bulk-ESS measures how precisely the centre of the posterior is estimated
+  and tail-ESS how precisely the tails (and therefore the 5% and 95% quantiles) are estimated. The
+  smallest values are `r min(conv$min_bulk_ess)` (bulk) and `r min(conv$min_tail_ess)` (tail), above
+  the recommended 400 for 4 chains, so the reported medians and 90% intervals have negligible Monte
+  Carlo error. The ESS is lower for the hierarchical models because the patient effects and σ~u~ are
+  correlated in the posterior, but it is still sufficient.
+* **HMC diagnostics.** No model had any divergent transitions, which would signal regions of the
+  posterior the sampler could not explore (a common problem in hierarchical models), and no iteration
+  reached the maximum tree depth of 10, so the sampler was not stopped early.
+
+We conclude that the sampler explored the posterior of all three models reliably and the results below
+can be trusted from a computational point of view. The refits with wider priors in Section 9 were
+checked the same way (max R-hat ≤ 1.01, no divergences).
+
+# Posterior predictive checks
+
+Standard posterior predictive plots (densities of replicated data) do not work well for censored data,
+because we do not observe the event time of censored eyes. Instead we compare the Kaplan–Meier curve of
+the observed data, which accounts for censoring, with the survival curves of data sets replicated from
+the posterior predictive distribution [@gabry2019].
+
+![Posterior predictive check: Kaplan–Meier curve of the observed data (dark) and survival curves of 50 data sets replicated from each model (light). Time axis: months after treatment minus 6.5.](../figures/fig3_ppc_km.png){#fig-ppc width=100%}
+
+**Overall fit (@fig-ppc).** All three models reproduce the observed survival curve well during most of
+the follow-up: the observed curve lies inside the band of replicated curves. After about 60 months the
+observed curve flattens at about 0.53, while the replicated curves keep falling slightly. Only a few
+eyes are still followed at that point, so the observed curve is very uncertain there, but it may also
+mean that the Weibull model is not flexible enough in the late tail.
+
+![Posterior predictive check by treatment and diabetes type, for each model.](../figures/fig4_ppc_km_groups.png){#fig-ppc-groups width=95%}
+
+**Fit by group (@fig-ppc-groups).** Splitting the eyes by treatment and diabetes type is a stricter test,
+because M1 and M2 assume the same treatment effect in juvenile-onset and adult-onset patients. In M1 and
+M2 the observed curve for treated adult-onset eyes lies at the upper edge of the replicated curves (the
+models predict too much vision loss in this group), and the observed curve for untreated adult-onset eyes
+at the lower edge. M3, which lets the treatment effect differ by diabetes type, moves the replicated curves of
+the adult-onset groups towards the observed ones, so that the observed curves of all four groups lie
+within the replicated band. The differences between the models are modest in this plot; the model
+comparison and the estimated interaction (Section 10) quantify them.
+
+**Dependence between the eyes.** The checks above look at eyes one at a time and cannot detect whether
+the dependence between the two eyes of a patient is captured. We therefore defined a test statistic
+targeted at the pairs: *T* = the share of patients in whom **both** eyes lost vision within 36 months
+(on the shifted time scale), computed for the 167 patients whose status at 36 months is known for both
+eyes. We compute *T* for 1000 data sets replicated from each model (@fig-pairs).
+
+![Targeted posterior predictive check of the dependence between the two eyes: distribution of the share of patients with both eyes lost within 36 months in replicated data (bars) and the observed value (red line).](../figures/fig5_ppc_pairs.png){#fig-pairs width=100%}
+
+The observed value is 0.18. The pooled model M1 treats the eyes as independent and underestimates
+this share (replicated median 0.11, posterior predictive p-value 0.01): it does not produce enough
+patients in whom both eyes are lost. M2 and M3 reproduce it well (replicated median 0.16, posterior
+predictive p-values about 0.3). This is direct evidence that the two eyes of a patient are dependent
+and that the patient effect is needed.
+
+# Model comparison
+
+We compare the models by their expected log predictive density (elpd) estimated with cross-validation
+[@vehtari2017]. Higher elpd means better predictions for new data. Which data are "new" depends on the
+prediction task, so we use two kinds of cross-validation.
+
+```{r}
+#| label: tbl-loo
+#| tbl-cap: "Model comparison. LOO: leave-one-eye-out (PSIS-LOO). K-fold: leave-patients-out (grouped 10-fold cross-validation, both eyes of a patient in the same fold). diff: elpd difference to the best model with its standard error. k > 0.7: number of eyes with a high Pareto-k in PSIS-LOO."
+mods <- c("M1", "M2", "M3")
+fmt <- function(x, se) sprintf("%.1f (%.1f)", x, se)
+tab <- data.frame(
+  model = mods,
+  `LOO elpd (SE)` = sapply(mods, function(m) fmt(D(cmp_eye, m, "elpd_loo"), D(cmp_eye, m, "se_elpd_loo"))),
+  `LOO diff (SE)` = sapply(mods, function(m) fmt(D(cmp_eye, m, "elpd_diff"), D(cmp_eye, m, "se_diff"))),
+  `p_loo` = sapply(mods, function(m) sprintf("%.1f", D(cmp_eye, m, "p_loo"))),
+  `k > 0.7` = sapply(mods, function(m) D(loo_eye, m, "k_bad") + D(loo_eye, m, "k_very_bad")),
+  `K-fold elpd (SE)` = sapply(mods, function(m) fmt(D(cmp_pat, m, "elpd_kfold"), D(cmp_pat, m, "se_elpd_kfold"))),
+  `K-fold diff (SE)` = sapply(mods, function(m) fmt(D(cmp_pat, m, "elpd_diff"), D(cmp_pat, m, "se_diff"))),
+  check.names = FALSE)
+kable(tab, row.names = FALSE)
+diff_e <- function(m) D(cmp_eye, m, "elpd_diff"); se_e <- function(m) D(cmp_eye, m, "se_diff")
+diff_p <- function(m) D(cmp_pat, m, "elpd_diff"); se_p <- function(m) D(cmp_pat, m, "se_diff")
+kbad <- function(m) D(loo_eye, m, "k_bad") + D(loo_eye, m, "k_very_bad")
+```
+
+* **Leave-one-eye-out (PSIS-LOO)** asks: how well do we predict one eye of a patient whose other eye we
+  have seen? This is cheap to compute from the existing fits with Pareto-smoothed importance sampling.
+* **Leave-patients-out (grouped 10-fold cross-validation)** asks: how well do we predict both eyes of a
+  completely new patient? The patients are split into 10 groups; each model is refitted 10 times, each
+  time leaving one group of patients out and predicting their eyes. All models use the same folds.
+
+**Results (@tbl-loo).** In leave-one-eye-out, both hierarchical models predict clearly better than the
+pooled model: M1 is `r f2(abs(diff_e("M1")), 1)` elpd points worse than the best model (SE
+`r f2(se_e("M1"), 1)`), a difference of more than three standard errors. M3 is slightly ahead of M2
+(difference `r f2(abs(diff_e("M2")), 1)`, SE `r f2(se_e("M2"), 1)`), which is small. The reason is that
+the patient effect, estimated from the other eye, tells the model a lot about the left-out eye.
+
+In leave-patients-out, the differences almost vanish: M1 is `r f2(abs(diff_p("M1")), 1)` points behind
+(SE `r f2(se_p("M1"), 1)`) and M2 `r f2(abs(diff_p("M2")), 1)` (SE `r f2(se_p("M2"), 1)`); all are
+below the rule-of-thumb threshold of 4 and smaller than about 1.5 standard errors. For a new patient
+we know nothing about their patient effect, so the hierarchical models cannot use it and predict
+each eye about as well as the pooled model.
+
+**Reliability.** The effective number of parameters p_loo is about 6 for M1 and about 85 for the
+hierarchical models, because each of the 197 patient effects is informed by only two eyes. With only two
+observations per patient, leaving one eye out changes that patient's effect a lot, and PSIS-LOO becomes
+unreliable for some eyes: `r kbad("M2")` eyes in M2 and `r kbad("M3")` in M3 have Pareto-k above 0.7.
+The leave-one-eye-out values of M2 and M3 are therefore somewhat optimistic. The grouped K-fold
+estimates do not depend on importance sampling and have no such problem, which is another reason to
+prefer them for the main comparison.
+
+**Which model do we prefer?** The models predict new patients about equally well, so predictive accuracy
+alone does not separate them. We still prefer the hierarchical models for inference: M1 is clearly
+worse at predicting the second eye of a patient and fails the targeted check of the eye pairs
+(@fig-pairs), so it misrepresents the data-generating process even though its average predictions for
+new patients are fine. Among the hierarchical models we use **M3** for the main results, because it
+answers our research question about effect heterogeneity, fits the four treatment-by-diabetes-type
+groups better (@fig-ppc-groups) and is not worse in either cross-validation. Where M2 and M3 agree we
+report both.
+
+# Prior sensitivity analysis
+
+We checked the sensitivity to the priors in two ways, for **all three models**.
+
+**Power-scaling.** With `priorsense` [@kallioinen2024] the prior (or the likelihood) is raised to a
+power slightly below and above 1, and the resulting change in the posterior is measured. A parameter
+that is sensitive to the prior *and* to the likelihood indicates a possible conflict between prior and
+data; one that is sensitive to the prior but not to the likelihood indicates that the data are not
+informative about it.
+
+```{r}
+#| label: tbl-ps
+#| tbl-cap: "Power-scaling sensitivity (cumulative Jensen–Shannon distance; values above 0.05 are flagged). Likelihood sensitivities for the hierarchical models are unreliable (see text)."
+pss <- lapply(c("m1", "m2", "m3"), function(m) {
+  x <- rd(sprintf("priorsense_%s.csv", m)); x$model <- toupper(m); x
+})
+pss <- do.call(rbind, pss)
+pss$prior <- f2(pss$prior, 3); pss$likelihood <- f2(pss$likelihood, 3)
+kable(pss[, c("model", "variable", "prior", "likelihood", "diagnosis")], row.names = FALSE)
+```
+
+The prior sensitivity of every parameter is small (@tbl-ps). It reaches the 0.05 threshold only for the
+treatment coefficient (about 0.06 in M1 and M2), σ~u~ (about 0.06) and the adult-onset interaction in M3
+(about 0.09), which `priorsense` labels as a *potential* prior-data conflict. For the hierarchical
+models the likelihood power-scaling was unreliable: its importance-sampling Pareto-k values were high
+(dashed lines in the power-scaling plots), which is expected when the likelihood of a model with 197
+patient effects is scaled. We therefore do not interpret the large likelihood values for the shape and
+σ~u~, and use a refit with different priors as the main check.
+
+**Refit with wider priors.** We refitted all three models with much wider priors: intercept
+normal(4.1, 2), coefficients normal(0, 2), shape gamma(1, 0.5) and σ~u~ exponential(0.5)
+(@fig-sens).
+
+![Key quantities of each model with the main priors (blue) and the wide priors (orange): posterior median and 90% credible interval.](../figures/fig8_sensitivity_refit.png){#fig-sens width=100%}
+
+```{r}
+tr_main <- S("M2", "main priors", "time ratio, treated / untreated")
+tr_wide <- S("M2", "wide priors", "time ratio, treated / untreated")
+ad_main <- S("M3", "main priors", "time ratio, adult onset")
+ad_wide <- S("M3", "wide priors", "time ratio, adult onset")
+sd_main <- S("M2", "main priors", "sd of patient effects")
+sd_wide <- S("M2", "wide priors", "sd of patient effects")
+```
+
+With the wider priors the treatment time ratio of M2 changes from `r f2(tr_main)` to `r f2(tr_wide)`,
+the time ratio for adult-onset patients in M3 from `r f2(ad_main)` to `r f2(ad_wide)`, and σ~u~ from
+`r f2(sd_main)` to `r f2(sd_wide)`. The Weibull shape does not change. The changes all go in the same
+direction: the normal(0, 0.75) prior on the coefficients pulls the effects slightly towards zero, and
+the exponential(2) prior pulls σ~u~ slightly down. This is the mild "conflict" flagged by `priorsense`:
+the data point to a stronger effect and a larger patient variation than the priors' typical values.
+The changes are small compared with the width of the credible intervals, and none of our conclusions
+changes: treatment clearly delays vision loss, the benefit is clearly larger in adult-onset patients,
+the laser types cannot be distinguished, and the patient variation is large. Since our main priors
+shrink the effects slightly, our estimated treatment benefits are, if anything, conservative.
+
+# Results
+
+```{r}
+#| label: tbl-post
+#| tbl-cap: "Posterior medians and 90% credible intervals. Coefficients are shown as time ratios exp(b): values above 1 mean a longer time to vision loss."
+lab <- c(b_trt = "treatment (M3: juvenile onset, xenon)", b_typeadult = "adult vs juvenile onset",
+         b_laserargon = "argon vs xenon patients (baseline)", b_risk_c = "risk score (+1)",
+         `b_trt:typeadult` = "extra treatment effect in adult onset",
+         `b_trt:laserargon` = "extra treatment effect with argon")
+rows <- lapply(c("M1", "M2", "M3"), function(m) {
+  x <- ps[ps$model == m & ps$variable != "b_Intercept", ]
+  is_b <- !is.na(x$time_ratio_median)
+  lab_m <- lab
+  if (m != "M3") lab_m["b_trt"] <- "treatment"
+  data.frame(model = m,
+             quantity = ifelse(is_b, lab_m[x$variable],
+                               ifelse(x$variable == "shape", "Weibull shape k", "sd of patient effects")),
+             median = f2(ifelse(is_b, x$time_ratio_median, x$median)),
+             `90% CI` = ifelse(is_b, ci(x$time_ratio_q5, x$time_ratio_q95), ci(x$`5%`, x$`95%`)),
+             check.names = FALSE)
+})
+kable(do.call(rbind, rows), row.names = FALSE)
+```
+
+**Time ratios (@tbl-post).** In M2, treated eyes take `r TR("M2", "b_trt")` times as long to lose vision as
+untreated eyes. On the hazard scale this is a hazard ratio of exp(−*k* *b*) ≈
+`r f2(exp(-P("M2", "shape") * P("M2", "b_trt")))`, which agrees closely with the hazard ratio exp(−0.92) ≈ 0.40
+of the frailty model of @frailtysurv fitted to the same data. M1 gives almost the same answer (`r f2(P("M1", "b_trt", "time_ratio_median"))`):
+because each patient has one treated and one untreated eye, the treatment effect is estimated mainly
+from comparisons within patients, and ignoring the pairing barely changes it. What does change is the
+Weibull shape (`r f2(P("M1", "shape"))` in M1, `r f2(P("M2", "shape"))` in M2). M1 needs a decreasing
+hazard to imitate the mixture of high-risk and low-risk patients; once M2 models the patient
+differences explicitly, the hazard of an individual eye is close to constant. A higher risk score
+shortens the time to vision loss (time ratio `r f2(P("M2", "b_risk_c", "time_ratio_median"))` per
+point), as expected.
+
+The patient effects vary a lot: σ~u~ = `r PAR("M2", "sd_id__Intercept")`. A patient one standard
+deviation above average keeps vision about exp(`r f2(P("M2", "sd_id__Intercept"))`) ≈
+`r f2(exp(P("M2", "sd_id__Intercept")), 1)` times as long as an average patient. Differences between
+patients are about as large as the effect of the treatment itself.
+
+In M3, the treatment time ratio is `r TR("M3", "b_trt")` for juvenile-onset patients, and the
+treatment effect in adult-onset patients is larger by a factor of `r TR("M3", "b_trt:typeadult")`. The
+argon-vs-xenon interaction is `r TR("M3", "b_trt:laserargon")`, an interval that includes 1.
+
+```{r}
+#| label: tbl-clin
+#| tbl-cap: "Probability of vision loss within 3 and 5 years after treatment, absolute risk reduction (ARR) and number of eyes needed to treat to prevent one case (NNT), from M3 for a new patient, averaged over the patients of each group. Posterior median and 90% credible interval."
+cl <- cr[cr$model == "M3", ]
+mk <- function(g, h) {
+  q <- function(qq, d = 0) {
+    x <- cl[cl$group == g & cl$horizon == h & cl$quantity == qq, ]
+    if (qq == "NNT") sprintf("%.1f (%.1f–%.1f)", x$median, x$q5, x$q95)
+    else sprintf("%s (%s–%s)", pct(x$median), pct(x$q5), pct(x$q95))
+  }
+  data.frame(group = g, `within` = h, untreated = q("untreated"), treated = q("treated"),
+             ARR = q("ARR"), NNT = q("NNT"), check.names = FALSE)
+}
+groups <- c("all patients", "juvenile onset", "adult onset", "xenon laser", "argon laser")
+kable(do.call(rbind, lapply(groups, function(g) rbind(mk(g, "3 years"), mk(g, "5 years")))), row.names = FALSE)
+H <- function(i) het$probability[i]
+```
+
+**Absolute risks (@tbl-clin, @fig-risk).** For each posterior draw we predicted every eye in the data
+both as treated and as untreated, for a *new* patient (integrating over the distribution of patient
+effects), and averaged the probabilities of vision loss over the patients of each group. Without
+treatment, `r CR("M3", "all patients", "5 years", "untreated")` of the eyes are expected to lose vision
+within 5 years after treatment; with laser treatment `r CR("M3", "all patients", "5 years", "treated")`.
+The absolute risk reduction is `r CR("M3", "all patients", "5 years", "ARR")`, so about
+`r f2(C("M3", "all patients", "5 years", "NNT"), 0)` eyes need to be treated to prevent one case of vision
+loss within 5 years (NNT `r NNT("M3", "all patients", "5 years")`). M2 gives the same overall numbers
+(ARR `r CR("M2", "all patients", "5 years", "ARR")`).
+
+![Probability of vision loss within 3 and 5 years after treatment, by group (M3, new patient; posterior median and 90% credible interval).](../figures/fig9_clinical_risk.png){#fig-risk width=95%}
+
+**Who benefits most?** The benefit is much larger in adult-onset diabetes: the 5-year ARR is
+`r CR("M3", "adult onset", "5 years", "ARR")` (NNT about `r f2(C("M3", "adult onset", "5 years", "NNT"), 0)`)
+compared with `r CR("M3", "juvenile onset", "5 years", "ARR")` in juvenile onset (NNT about
+`r f2(C("M3", "juvenile onset", "5 years", "NNT"), 0)`). The posterior probability that the treatment
+effect is larger in adult-onset patients is `r f2(H(1), 3)` on the time-ratio scale and `r f2(H(2), 3)`
+for the 5-year ARR. Treatment still clearly helps juvenile-onset patients (posterior probability of a
+positive ARR `r f2(cr$p_benefit[cr$model == "M3" & cr$group == "juvenile onset" & cr$horizon == "5 years" & cr$quantity == "ARR"], 3)`).
+For the laser type the data are inconclusive: the probability that argon gives the larger benefit is
+`r f2(H(3), 2)` (time ratio) and `r f2(H(4), 2)` (5-year ARR), close to 0.5.
+
+**Answers to the research questions.**
+
+1. Laser treatment roughly halves the risk of vision loss: it multiplies the typical time to vision loss
+   by about 2.6 and reduces the 5-year risk from about 54% to about 32% (about one case prevented per
+   4–5 treated eyes).
+2. The benefit is clearly larger in adult-onset diabetes (5-year risk reduction about 33 percentage
+   points, versus about 14 in juvenile onset). We cannot tell whether xenon or argon is better.
+3. The two eyes of a patient are strongly dependent (σ~u~ ≈ 1.1). Modelling this hardly changes the
+   treatment effect, but it is necessary to reproduce how often both eyes of a patient are lost, and it
+   greatly improves predictions for the second eye of a known patient.
+
+# Discussion: problems and possible improvements
+
+* **The late tail.** All models predict slightly more vision loss than observed after about 60 months on
+  the shifted scale (@fig-ppc). Few eyes are followed that long, but the Weibull hazard may also be too
+  rigid. A more flexible baseline hazard (for example a piecewise-constant or spline hazard, or a
+  log-normal observation model whose hazard first rises and then falls) could be compared with
+  posterior predictive checks and cross-validation.
+* **High Pareto-k values.** With only two eyes per patient, leaving out one eye changes the patient's
+  effect strongly, so PSIS-LOO was unreliable for `r kbad("M2")` (M2) and `r kbad("M3")` (M3) eyes. We relied on
+  grouped K-fold cross-validation instead; moment matching or exact refits of the problematic eyes would
+  be an alternative for the leave-one-eye-out comparison.
+* **Mild prior influence.** The coefficient prior normal(0, 0.75) shrinks the effects slightly, and
+  the data suggest a larger patient variation than the exponential(2) prior expects. The conclusions are
+  unchanged under much wider priors, but a slightly wider coefficient prior would be a reasonable choice
+  if the analysis were repeated.
+* **The laser variable.** Its main effect describes the patients, not the laser, which is easy to
+  misread. A cleaner parameterisation would include laser type only through its interaction with
+  treatment.
+* **The data.** We analyse a 50% subsample of one high-risk group, treated with 1970s laser technology;
+  the absolute risks cannot be transferred directly to today's patients and treatments. The time scale
+  starts 6.5 months after treatment, so the model says nothing about the first 6.5 months. We assume that
+  censoring (death, dropout) is unrelated to the risk of vision loss; if sicker patients were more likely
+  to die or drop out, the risks would be underestimated. Only a few patient-level covariates are
+  available; important ones such as blood sugar control or blood pressure are missing, which is part of
+  the reason the patient effects are so large.
+* **Dependence on a single scale.** The patient effect shifts both eyes' log-time by the same amount. A
+  model with a separate correlation structure, or a patient-specific treatment effect, could test whether
+  the treatment benefit itself varies between patients.
+
+# Conclusion
+
+Laser photocoagulation substantially delays vision loss in high-risk diabetic retinopathy: it roughly
+halves the 5-year risk of vision loss, and about one case is prevented for every four to five treated
+eyes. The benefit is much larger for adult-onset diabetes than for juvenile-onset diabetes, while the
+data cannot distinguish between xenon and argon lasers. The two eyes of a patient are strongly
+dependent; a hierarchical model with a patient effect is needed to describe this, although it changes the
+estimated treatment effect very little. These conclusions are robust to the choice of priors, and the
+models pass the posterior predictive checks except for a small misfit late in the follow-up.
+
+# Self-reflection
+
+::: {.callout-warning}
+## Draft — to be rewritten by Minh and Anh in their own words
+This section must describe what *we* learned. The points below are only suggestions.
+:::
+
+* Censored data change the likelihood: an eye that has not lost vision yet still carries information,
+  through the survival function S(t). Standard posterior predictive plots had to be replaced by
+  Kaplan–Meier overlays.
+* The usual model checks looked at eyes one by one and could not see the dependence between the two eyes;
+  a test statistic designed for the question (both eyes lost) made the problem of the pooled model visible.
+* Cross-validation answers a specific prediction question. Leaving out one eye and leaving out a whole
+  patient gave different answers, and both are correct for their own question.
+* Prior predictive checks showed that priors that look "uninformative" on the parameter scale can imply
+  absurd data.
+
+# Use of AI
+
+::: {.callout-warning}
+## To be completed by Minh and Anh
+The course requires reporting whether and how AI was used (Aalto guidelines on AI in teaching, points 5
+and 6). Describe honestly which tools were used and for which parts, for example: an AI assistant
+(Claude, Anthropic) was used to write and run parts of the analysis code (data exploration, the
+extended sensitivity analysis and the clinical quantities) and to draft the text of this report, which
+we then checked, corrected and rewrote.
+:::
+
+# References {.unnumbered}
+
+::: {#refs}
+:::
+
+{{< pagebreak >}}
+
+# Appendix: code {.unnumbered}
+
+All code is in the project repository; the scripts are run in this order. `R/priors.R` holds the data
+preparation, priors and model formulas shared by all scripts.
+
+**R/priors.R**
+
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/priors.R")}
+```
+
+**R/01_explore.R**
+
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/01_explore.R")}
+```
+
+**R/02_priors.R**
+
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/02_priors.R")}
+```
+
+**R/03_fit_models.R**
+
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/03_fit_models.R")}
+```
+
+**R/04_model_comparison.R**
+
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/04_model_comparison.R")}
+```
+
+**R/05_sensitivity.R**
+
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/05_sensitivity.R")}
+```
+
+**R/06_clinical.R**
+
+```{r, echo=TRUE, eval=FALSE, file=file.path(root, "R/06_clinical.R")}
+```

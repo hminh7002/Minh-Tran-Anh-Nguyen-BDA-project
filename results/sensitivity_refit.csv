@@ -1,13 +1,23 @@
-"prior","quantity","q5","median","q95"
-"main priors","time ratio, juvenile onset",1.11,1.69,2.65
-"main priors","time ratio, adult onset",2.5,4.13,7.28
-"main priors","extra effect in adults (ratio)",1.44,2.44,4.15
-"main priors","argon vs xenon (ratio)",0.67,1.15,1.91
-"main priors","sd of patient effects",0.83,1.08,1.34
-"main priors","Weibull shape",0.85,0.98,1.13
-"wide priors","time ratio, juvenile onset",1.01,1.64,2.8
-"wide priors","time ratio, adult onset",2.8,4.83,8.86
-"wide priors","extra effect in adults (ratio)",1.62,2.96,5.53
-"wide priors","argon vs xenon (ratio)",0.61,1.14,2.08
-"wide priors","sd of patient effects",0.87,1.14,1.41
-"wide priors","Weibull shape",0.84,0.98,1.12
+"model","prior","quantity","q5","median","q95"
+"M1","main priors","Weibull shape",0.72,0.81,0.91
+"M1","main priors","time ratio, treated / untreated",1.78,2.5,3.51
+"M1","wide priors","Weibull shape",0.71,0.8,0.9
+"M1","wide priors","time ratio, treated / untreated",1.92,2.68,3.94
+"M2","main priors","Weibull shape",0.84,0.97,1.1
+"M2","main priors","time ratio, treated / untreated",1.92,2.6,3.54
+"M2","main priors","sd of patient effects",0.8,1.07,1.33
+"M2","wide priors","Weibull shape",0.84,0.96,1.1
+"M2","wide priors","time ratio, treated / untreated",2.06,2.79,3.87
+"M2","wide priors","sd of patient effects",0.85,1.13,1.41
+"M3","main priors","Weibull shape",0.85,0.98,1.13
+"M3","main priors","time ratio, juvenile onset",1.11,1.7,2.65
+"M3","main priors","time ratio, adult onset",2.43,4.11,7.2
+"M3","main priors","extra effect in adults (ratio)",1.43,2.44,4.2
+"M3","main priors","argon vs xenon (ratio)",0.67,1.15,1.97
+"M3","main priors","sd of patient effects",0.81,1.09,1.35
+"M3","wide priors","Weibull shape",0.85,0.98,1.13
+"M3","wide priors","time ratio, juvenile onset",1.03,1.66,2.69
+"M3","wide priors","time ratio, adult onset",2.77,4.83,8.85
+"M3","wide priors","extra effect in adults (ratio)",1.6,2.91,5.56
+"M3","wide priors","argon vs xenon (ratio)",0.64,1.14,2.01
+"M3","wide priors","sd of patient effects",0.88,1.14,1.42

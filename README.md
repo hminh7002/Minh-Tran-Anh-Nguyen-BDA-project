@@ -20,7 +20,14 @@ Retinopathy Study as analysed by Huster, Brookmeyer & Self (1989), *Biometrics* 
 - 197 patients with high-risk diabetic retinopathy, 394 eyes (one row per eye).
 - In each patient one eye was randomised to laser treatment; the other eye is an untreated control.
 - Outcome: months until visual acuity fell below 5/200 at two consecutive visits ("vision loss"),
-  minus the minimum possible time of 6.5 months; right-censored by death, dropout or end of study.
+  shifted by 6.5 months (see *Time scale* below); right-censored by death, dropout or end of study.
+
+**Time scale (the 6.5-month shift).** Eyes were examined every 3 months, and vision loss counted only
+when visual acuity was below 5/200 at two visits in a row. So no eye could be recorded as having lost
+vision right after treatment: two visits 3 months apart already take about 6 months, and the data
+documentation gives 6.5 months as the minimum possible time to vision loss. The data set subtracts this
+6.5 months from every follow-up time. Time 0 in the data and in our graphs therefore means 6.5 months
+after treatment, and *t* months on our axes means *t* + 6.5 months after treatment.
 
 | column | meaning |
 |---|---|
@@ -64,13 +71,25 @@ compared with leave-one-patient-out cross-validation. Details: [`docs/project_pl
 .
 ├── README.md
 ├── docs/
-│   ├── project_plan.md      # questions, models, priors, workflow, timeline, roles
-│   └── report_outline.md    # section-by-section outline of the final report
+│   ├── project_plan.md        # questions, models, priors, workflow, roles
+│   └── report_outline.md      # original outline of the report
 ├── R/
-│   ├── 00_setup.R           # one-time environment setup
-│   └── 01_smoke_test.R      # checks the toolchain by fitting model M1
-├── figures/                 # generated figures (to be added)
-└── report/                  # report source and PDF (to be added)
+│   ├── 00_setup.R             # one-time environment setup
+│   ├── 01_smoke_test.R        # checks the toolchain by fitting model M1
+│   ├── priors.R               # data preparation, priors, model formulas, plot theme (sourced by all)
+│   ├── 01_explore.R           # Figure 1, Table 1 (descriptive counts, paired outcomes)
+│   ├── 02_priors.R            # prior predictive check (Figure 2)
+│   ├── 03_fit_models.R        # fit M1-M3, convergence, posterior predictive checks (Figures 3-5)
+│   ├── 04_model_comparison.R  # PSIS-LOO (leave-one-eye-out) and grouped 10-fold CV (leave-patients-out)
+│   ├── 05_sensitivity.R       # priorsense + refit with wide priors, all models (Figures 7-8)
+│   └── 06_clinical.R          # risks at 3 / 5 years, ARR, NNT, heterogeneity (Figure 9)
+├── results/                   # CSV tables written by the scripts (read by the report)
+├── figures/                   # PNG figures written by the scripts
+├── fits/                      # cached brms fits (git-ignored; created by 03-05)
+└── report/
+    ├── report.qmd             # the report (Quarto); renders to report.pdf
+    ├── references.bib
+    └── report_skeleton.md     # section-by-section plan, rubric mapping, to-dos
 ```
 
 ## Setting up R
@@ -113,13 +132,31 @@ Without the extension, use a normal terminal (`` Ctrl+` ``) in the project folde
 Expected smoke-test result: 0 divergences, max R-hat < 1.01, and a time ratio (treated vs untreated)
 around 2.6 with a 90% interval of roughly 1.9–3.7.
 
-## Status
+## Running the analysis
 
-- [x] Data set chosen and explored
-- [x] Project plan and report outline
-- [ ] Models M1–M3 fitted, diagnostics
-- [ ] Posterior predictive checks, LOO comparison, prior sensitivity
-- [ ] Report and presentation
+From the project root, run the scripts in order (each one prints its results and writes `results/` and
+`figures/`). The first run of `03` fits the models (a few minutes) and caches them in `fits/`; `04` refits
+each model 10 times for grouped cross-validation (about 10 minutes the first time).
+
+```r
+source("R/01_explore.R")
+source("R/02_priors.R")
+source("R/03_fit_models.R")
+source("R/04_model_comparison.R")
+source("R/05_sensitivity.R")
+source("R/06_clinical.R")
+```
+
+## Building the report
+
+The report is a Quarto document that reads all numbers from `results/` and all figures from `figures/`.
+Install Quarto (<https://quarto.org>, includes Typst, no LaTeX needed), then from the project root:
+
+```
+quarto render report/report.qmd
+```
+
+This writes `report/report.pdf`.
 
 ## References
 
